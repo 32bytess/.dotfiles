@@ -5,7 +5,8 @@ FULL_PATH="$1"
 
 swww img "$FULL_PATH" --transition-type grow --transition-pos 0.5,0.5
 
-~/.cargo/bin/wallust run "$FULL_PATH" && {
+~/.cargo/bin/wallust run "$FULL_PATH" && \
+~/.local/bin/wallust-darken && {
 
 	sleep 0.5
 	swaymsg reload
