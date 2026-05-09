@@ -1,0 +1,1 @@
+~/.config/hypr/themes/modern.lua
