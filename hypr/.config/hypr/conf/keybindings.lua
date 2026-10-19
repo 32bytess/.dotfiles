@@ -154,4 +154,5 @@ hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("pkill -USR1 waybar"))
 
 -- Wallpaper / theme
 hl.bind(mod .. " + SHIFT + U", hl.dsp.exec_cmd(home .. "/.local/bin/wallpaper-rofi " .. wallpaper_dir))
+hl.bind(mod .. " + CTRL + U", hl.dsp.exec_cmd(home .. "/.local/bin/wallpaper-picker --random " .. wallpaper_dir))
 hl.bind(mod .. " + SHIFT + T", hl.dsp.exec_cmd(home .. "/.local/bin/theme-rofi"))

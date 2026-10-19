@@ -1,0 +1,41 @@
+#!/bin/sh
+# Waybar helper: CPU temperature as JSON for a custom module.
+#
+# The built-in temperature module needs a fixed hwmonN path, but hwmon numbers
+# are handed out in probe order and change between boots. Find the CPU sensor
+# by driver name instead (k10temp/zenpower on AMD, coretemp on Intel; temp1 is
+# Tctl / package), falling back to the first ACPI thermal zone.
+
+CRITICAL=${CPU_TEMP_CRITICAL:-85}
+WARNING=${CPU_TEMP_WARNING:-75}
+
+input="" source=""
+for h in /sys/class/hwmon/hwmon*; do
+	name=$(cat "$h/name" 2>/dev/null)
+	case "$name" in
+	k10temp | zenpower | coretemp)
+		if [ -r "$h/temp1_input" ]; then
+			input="$h/temp1_input" source=$name
+			break
+		fi
+		;;
+	esac
+done
+if [ -z "$input" ] && [ -r /sys/class/thermal/thermal_zone0/temp ]; then
+	input=/sys/class/thermal/thermal_zone0/temp
+	source=$(cat /sys/class/thermal/thermal_zone0/type 2>/dev/null)
+fi
+[ -n "$input" ] || exit 0
+
+temp=$(($(cat "$input") / 1000))
+
+if [ "$temp" -ge "$CRITICAL" ]; then
+	icon="󱃂" class="critical"
+elif [ "$temp" -ge "$WARNING" ]; then
+	icon="󰔏" class="warning"
+else
+	icon="󱃃" class="normal"
+fi
+
+printf '{"text":"%s","class":"%s","tooltip":"CPU %s°C (%s)","percentage":%s}\n' \
+	"$icon" "$class" "$temp" "$source" "$temp"

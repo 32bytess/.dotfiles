@@ -1,12 +1,62 @@
 #!/usr/bin/env bash
+# Rofi grid of wallpapers; the pick goes to wallpaper-picker.
 set -euo pipefail
 
-WALL_DIR="${1:-$HOME/.config/wallpapers}"
+WALL_DIR="${1:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/wallpapers}}"
+THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-thumbs"
+STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/current-wall"
 
+mapfile -t walls < <(
+	find -L "$WALL_DIR" -maxdepth 1 -type f \
+		\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) |
+		sort
+)
+[ "${#walls[@]}" -gt 0 ] || {
+	echo "wallpaper-rofi: no images in $WALL_DIR" >&2
+	exit 1
+}
+
+# rofi decodes every icon at full size on each open, which is what made this
+# menu slow; small cached thumbnails make it near instant after the first run.
+thumb_for() {
+	printf '%s/%s.jpg' "$THUMB_DIR" "$(printf '%s' "$1" | md5sum | cut -d' ' -f1)"
+}
+
+if command -v ffmpeg >/dev/null 2>&1; then
+	mkdir -p "$THUMB_DIR"
+	for f in "${walls[@]}"; do
+		t=$(thumb_for "$f")
+		[ "$t" -nt "$f" ] || printf '%s\0%s\0' "$f" "$t"
+	done | xargs -0 -r -n 2 -P "$(nproc)" \
+		sh -c 'ffmpeg -loglevel error -y -i "$0" -vf "scale=320:-2" -frames:v 1 "$1" </dev/null || true'
+fi
+
+current=$(cat "$STATE_FILE" 2>/dev/null || true)
+selected=0
+for i in "${!walls[@]}"; do
+	if [ "${walls[$i]}" = "$current" ]; then
+		selected=$i
+		break
+	fi
+done
+
+menu() {
+	for f in "${walls[@]}"; do
+		t=$(thumb_for "$f")
+		[ -r "$t" ] || t=$f
+		printf '%s\0icon\x1f%s\n' "$(basename "$f")" "$t"
+	done
+}
+
+# Alt+R (kb-custom-1, exit status 10) picks a random wallpaper instead.
+status=0
 CHOSEN=$(
-	for f in "$WALL_DIR"/*; do
-		printf '%s\0icon\x1f%s\n' "$(basename "$f")" "$f"
-	done | rofi -dmenu -p "Wallpaper" -show-icons -theme ~/.config/rofi/wallpaper.rasi
-) || exit 1
+	menu | rofi -dmenu -i -p "Wallpaper  󰒝 Alt+R" -show-icons -selected-row "$selected" \
+		-kb-custom-1 "Alt+r" -theme ~/.config/rofi/wallpaper.rasi
+) || status=$?
 
-~/.local/bin/wallpaper-picker "$WALL_DIR/$CHOSEN"
+case $status in
+0) exec "$HOME/.local/bin/wallpaper-picker" "$WALL_DIR/$CHOSEN" ;;
+10) exec "$HOME/.local/bin/wallpaper-picker" --random "$WALL_DIR" ;;
+*) exit 1 ;;
+esac

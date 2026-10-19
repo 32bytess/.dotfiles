@@ -1,7 +1,56 @@
 #!/usr/bin/env bash
+# Set the wallpaper and re-theme everything from it.
+#
+#   wallpaper-picker <image>         set <image>, regenerate the palette, reload apps
+#   wallpaper-picker --random [dir]  same, with a random image from dir (not the current one)
+#   wallpaper-picker --restore       put the last wallpaper back (login); palette untouched
 set -euo pipefail
 
-FULL_PATH=$(realpath "$1")
+WALL_DIR="${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/wallpapers}"
+# Must honour XDG_STATE_HOME: wallpaper-rofi reads this file back too.
+STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/current-wall"
+
+# Start the new swaybg before killing the old one, so there is never a frame
+# with no wallpaper (the black flash a plain `pkill swaybg; swaybg` gives).
+set_wallpaper() {
+	local old
+	old=$(pgrep -x swaybg || true)
+	setsid -f swaybg -i "$1" -m fill >/dev/null 2>&1
+	if [ -n "$old" ]; then
+		sleep 0.3
+		# shellcheck disable=SC2086
+		kill $old 2>/dev/null || true
+	fi
+}
+
+case "${1:-}" in
+--restore)
+	[ -r "$STATE_FILE" ] || exit 0
+	wall=$(cat "$STATE_FILE")
+	[ -r "$wall" ] && set_wallpaper "$wall"
+	exit 0
+	;;
+--random)
+	dir="${2:-$WALL_DIR}"
+	current=$(cat "$STATE_FILE" 2>/dev/null || true)
+	FULL_PATH=$(
+		find -L "$dir" -maxdepth 1 -type f \
+			\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) |
+			grep -vxF "${current:-/nonexistent}" | shuf -n 1
+	)
+	if [ -z "$FULL_PATH" ]; then
+		echo "wallpaper-picker: no images in $dir" >&2
+		exit 1
+	fi
+	;;
+"")
+	echo "usage: wallpaper-picker <image> | --random [dir] | --restore" >&2
+	exit 2
+	;;
+*)
+	FULL_PATH=$(realpath "$1")
+	;;
+esac
 
 # wallust may be a distro package (on PATH) or a `cargo install`.
 WALLUST=$(command -v wallust || echo "$HOME/.cargo/bin/wallust")
@@ -10,15 +59,13 @@ if [ ! -x "$WALLUST" ]; then
 	exit 1
 fi
 
-# Set the wallpaper immediately
-pkill swaybg || true
-swaybg -i "$FULL_PATH" -m fill &
+set_wallpaper "$FULL_PATH"
 
 # Regenerate the color palette from the wallpaper, then reload everything
 "$WALLUST" run "$FULL_PATH" && "$HOME/.local/bin/theme-reload"
 
-# Remember the wallpaper so it is restored on next login. Must honour
-# XDG_STATE_HOME: the autostart entries that read this file back do.
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
-mkdir -p "$STATE_DIR"
-echo "$FULL_PATH" >"$STATE_DIR/current-wall"
+# Remember the wallpaper so it is restored on next login.
+mkdir -p "$(dirname "$STATE_FILE")"
+echo "$FULL_PATH" >"$STATE_FILE"
+
+notify-send -a wallpaper -i "$FULL_PATH" "Wallpaper" "$(basename "$FULL_PATH")" 2>/dev/null || true

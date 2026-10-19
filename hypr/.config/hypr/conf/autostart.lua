@@ -79,7 +79,5 @@ hl.on("hyprland.start", function()
 			.. "blueman-applet &"
 			.. "'"
 	)
-	hl.exec_cmd(
-		'sh -c \'f="${XDG_STATE_HOME:-$HOME/.local/state}/current-wall"; [ -r "$f" ] && swaybg -i "$(cat "$f")" -m fill\''
-	)
+	hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/wallpaper-picker --restore")
 end)

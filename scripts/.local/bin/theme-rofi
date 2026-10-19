@@ -18,3 +18,5 @@ CHOSEN=$(
 ) || exit 1
 
 "$WALLUST" theme "$CHOSEN" && "$HOME/.local/bin/theme-reload"
+
+notify-send -a theme "Theme" "$CHOSEN" 2>/dev/null || true

@@ -3,19 +3,26 @@
 	"position": "left",
 	"font-family": "JetBrainsMono Nerd Font",
 	"reload_style_on_change": true,
+	// Floating: the gap is drawn by the margin, each modules-* box is an island
+	// (see style.css), and the bar itself stays transparent so the blur layer
+	// rule in hypr/conf/rules.lua has something to blur.
+	"margin": "8 0 8 8",
+	"spacing": 0,
 
-	"modules-left": ["custom/launcher","custom/separator", "clock"],
+	"modules-left": ["custom/launcher", "clock"],
 
-	"modules-center": ["ext/workspaces" ],
+	"modules-center": ["ext/workspaces"],
 
 	"modules-right": [
+		"group/system",
+		"custom/media",
 		"tray",
-		"custom/separator",
 		"hyprland/language",
-		"custom/nordvpn",
+		"group/connectivity",
 		"group/audio",
 		"battery",
-		"custom/notification"
+		"custom/notification",
+		"custom/power"
 	],
 
 	"hyprland/language": {
@@ -36,27 +43,40 @@
 		"all-outputs": false,
 		"sort-by-name": true,
 		"format": "{icon}",
+		// Anything not listed falls back to the workspace name.
 		"format-icons": {
 			"1": ">_",
-			"2": "2",
-			"3": "3",
-			"4": "4",
-			"5": "5",
-			"6": "6",
-			"7": "7",
-			"8": "8",
-			"9": "9",
-			"10": "10"
 		},
 		"on-scroll-up":   "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'",
 		"on-scroll-down": "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'",
+	},
+
+	// Drawers: hovering the leader (first module) slides the rest out. Waybar has
+	// no "transition-top-to-bottom"; on a vertical bar "transition-left-to-right"
+	// sets the direction, and false puts the drawer above the leader (grows up).
+	"group/system": {
+		"orientation": "vertical",
+		"drawer": {
+			"transition-duration": 300,
+			"transition-left-to-right": false,
+		},
+		"modules": ["cpu", "memory", "custom/cputemp"],
+	},
+
+	"group/connectivity": {
+		"orientation": "vertical",
+		"drawer": {
+			"transition-duration": 300,
+			"transition-left-to-right": false,
+		},
+		"modules": ["network", "bluetooth", "custom/nordvpn"],
 	},
 
 	"group/audio": {
 		"orientation": "vertical",
 		"drawer": {
 			"transition-duration": 300,
-			"transition-top-to-bottom": false,
+			"transition-left-to-right": false,
 		},
 		"modules": ["pulseaudio","pulseaudio/slider"],
 	},
@@ -147,9 +167,47 @@
 		"escape": true,
 	},
 
-	"custom/separator": {
-		"format": "─",
+	"cpu": {
+		"interval": 5,
+		"states": { "warning": 70, "critical": 90 },
+		"format": "󰍛",
+		"tooltip-format": "CPU {usage}%  ·  load {load:.2f}",
+		"on-click": "kitty -e btop",
+	},
+
+	"memory": {
+		"interval": 10,
+		"states": { "warning": 70, "critical": 90 },
+		"format": "󰘚",
+		"tooltip-format": "RAM {used:.1f}/{total:.1f} GiB ({percentage}%)\nSwap {swapUsed:.1f}/{swapTotal:.1f} GiB",
+	},
+
+	// A script, not the built-in temperature module: that one needs a fixed
+	// hwmonN path, and those numbers change between boots.
+	"custom/cputemp": {
+		"format": "{}",
+		"return-type": "json",
+		"interval": 5,
+		"exec": "$HOME/.local/bin/cpu-temp-waybar",
+	},
+
+	// Not the built-in mpris module: it segfaults when a player changes state
+	// after waybar has reloaded on SIGUSR2 (which theme-reload sends).
+	"custom/media": {
+		"format": "{}",
+		"return-type": "json",
+		"exec-if": "command -v playerctl",
+		"exec": "$HOME/.local/bin/media-waybar",
+		"escape": true,
+		"on-click": "playerctl play-pause",
+		"on-scroll-up": "playerctl previous",
+		"on-scroll-down": "playerctl next",
+	},
+
+	"custom/power": {
+		"format": "󰐥",
 		"tooltip": false,
+		"on-click": "$HOME/.config/hypr/scripts/power-menu",
 	},
 
 	"custom/nordvpn": {

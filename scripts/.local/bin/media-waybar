@@ -1,0 +1,26 @@
+#!/bin/sh
+# Waybar helper for media players (a stand-in for the built-in mpris module,
+# which segfaults when a player changes state after waybar reloads on SIGUSR2,
+# i.e. after every theme-reload).
+#
+# Prints one JSON line per player change; an empty line hides the module.
+
+json_escape() {
+	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/ /g'
+}
+
+playerctl --follow metadata \
+	--format '{{status}}	{{playerName}}	{{artist}}	{{title}}' 2>/dev/null |
+	while IFS='	' read -r status player artist title; do
+		case "$status" in
+		Playing) icon="󰏤" class="playing" ;;
+		Paused) icon="󰐊" class="paused" ;;
+		Stopped) icon="󰓛" class="stopped" ;;
+		*)
+			echo
+			continue
+			;;
+		esac
+		tooltip=$(json_escape "$player: $artist — $title")
+		printf '{"text":"%s","class":"%s","tooltip":"%s"}\n' "$icon" "$class" "$tooltip"
+	done

@@ -3,92 +3,145 @@
 * {
 	font-family: "JetBrainsMono Nerd Font", "Symbols Nerd Font", monospace;
 	font-size: 14px;
-	border: none ;
+	border: none;
 	border-radius: 0;
 	min-height: 0;
 }
 
-
-window#waybar {
-	background-color: transparent;
-}
-
-
+/* The bar is invisible; each modules-* box is a floating, solid island. */
+window#waybar,
 window#waybar > box {
-	background-color:@bg;
-	padding: 10px 0px;
+	background: transparent;
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+	background: @bg;
+	border: 1px solid @accent;
+	border-radius: 14px;
+	padding: 8px 0;
+}
+
+tooltip {
+	background: @bg;
+	border: 1px solid @accent;
+	border-radius: 10px;
+}
+
+tooltip label {
+	color: @fg;
+	padding: 2px 4px;
 }
 
 
-
-/* #custom-launcher, */
-/* #clock, */
-/* #workspaces, */
-/* .modules-center, */
-/* .modules-right, */
-/* #group-tray, */
-/* #group-audio{ */
-/* 	background-color: @bg; */
-/* 	border-radius: 15px; */
-/* 	margin: 2px 0px; */
-/* 	padding: 10px 0; */
-/* } */
-
-
-#clock {
-	font-family: "JetBrainsMono Nerd Font", monospace;
-	font-size: 13px;
-	font-weight: bold;
-	padding: 10px 0;
-	color: @accent;
-}
+/* Left */
 
 #custom-launcher {
-	font-size: 13px;
+	font-size: 18px;
 	color: @accent;
+	/* the Fedora glyph sits ~3px right of its cell; 6px on the right centers it */
+	padding: 4px 6px 8px 0;
+}
+
+#custom-launcher:hover {
+	color: @fg;
+}
+
+#clock {
+	font-size: 13px;
+	font-weight: bold;
+	color: @fg;
+	padding: 2px 0;
 }
 
 
-/* Center */
-
+/* Center: ext/workspaces only sets .active / .urgent / .hidden */
 
 #workspaces {
-	padding: 6px 0;
+	padding: 0 4px;
 }
 
 #workspaces button {
-	padding: 8px 0;
+	padding: 6px 0;
+	margin: 2px 0;
 	color: @muted;
-	border-radius: 15px;
-	transition: all 0.1s ease;
-	margin: 2px;
+	background: transparent;
+	border-radius: 10px;
+	transition: all 0.15s ease;
 }
-
 
 #workspaces button label {
-	margin: 0 3px;
 	font-size: 12px;
 }
-#workspaces button.focused label{
+
+#workspaces button:hover {
+	color: @fg;
+	background: mix(@bg, @fg, 0.08);
+}
+
+#workspaces button.active {
 	color: @bg;
-	font-weight: bold;
-	font-size: 15px;
+	background: @accent;
+	padding: 12px 0;
 }
+
 #workspaces button.active label {
-	color: @accent;
 	font-weight: bold;
-	font-size: 15px;
 }
 
-#workspaces button.visible:not(.focused),
-#workspaces button.visible:not(.active) {
+#workspaces button.urgent {
+	color: @bg;
+	background: @error;
+}
+
+
+/* Right */
+
+#cpu,
+#memory,
+#custom-cputemp,
+#custom-media,
+#tray,
+#language,
+#network,
+#bluetooth,
+#custom-nordvpn,
+#pulseaudio,
+#battery,
+#custom-notification,
+#custom-power {
+	padding: 5px 0;
 	color: @accent;
+	background: transparent;
+	transition: all 0.15s ease;
 }
 
-#workspaces button:hover   { color: @fg; }
+#cpu:hover,
+#memory:hover,
+#custom-cputemp:hover,
+#custom-media:hover,
+#network:hover,
+#bluetooth:hover,
+#custom-nordvpn:hover,
+#pulseaudio:hover,
+#custom-notification:hover {
+	color: @fg;
+}
 
+#tray {
+	padding: 6px 0;
+}
 
-/* Right — shared layout */
+#language {
+	font-size: 12px;
+	font-weight: bold;
+}
+
+#pulseaudio {
+	font-size: 16px;
+}
+
 #pulseaudio-slider trough {
 	min-height: 80px;
 	min-width: 4px;
@@ -110,88 +163,43 @@ window#waybar > box {
 	box-shadow: none;
 }
 
-#pulseaudio {
-	font-size: 16px;
-}
-
-#cpu,
-#memory,
-#pulseaudio,
-#bluetooth,
-#network,
-#battery,
-#tray,
-#language,
-#custom-nordvpn,
-#custom-notification {
-	padding: 0 4px;
-	color: @accent;
-	background: transparent;
-	border-radius: 15px;
-	transition: all 0.1s ease;
-	margin: 0px;
-}
-
-#scratchpad {
-	padding: 8px 4px;
-	color: @accent;
-	transition: all 0.1s ease;
-	margin: 2px;
-	font-weight: bold;
+#custom-power {
 	font-size: 15px;
+	color: @error;
+	padding: 6px 0 2px 0;
 }
 
-/* Separator */
-#custom-separator {
-	color: @muted;
-	font-size: 10px;
-	font-weight: bold;
+#custom-power:hover {
+	color: @fg;
 }
 
-/* System drawer toggle */
-#custom-expand {
-	padding: 0 4px;
-	color: @muted;
-	background: transparent;
-	border-radius: 15px;
-	transition: all 0.1s ease;
-	margin: 2px 2px;
-	min-width: 18px;
-	min-height: 18px;
+
+/* States */
+
+#cpu.warning,
+#memory.warning,
+#custom-cputemp.warning     { color: @warning; }
+#cpu.critical,
+#memory.critical,
+#custom-cputemp.critical {
+	color: @error;
+	animation: blink 1s steps(1) infinite;
 }
 
-#custom-expand:hover {
-	color: @accent;
-}
+#custom-media.paused,
+#custom-media.stopped      { color: @muted; }
 
-/* CPU */
-#cpu.warning  { color: @warning; }
-#cpu.critical { color: @error; animation: blink 1s steps(1) infinite; }
+#pulseaudio.muted   { color: @muted; }
 
-/* Memory */
-#memory.warning  { color: @warning; }
-#memory.critical { color: @error; }
-
-/* Pulseaudio */
-#pulseaudio.muted { color: @muted; }
-
-/* Bluetooth */
-#bluetooth.off,
-#bluetooth.disabled {
-	margin: 0;
-	padding: 0;
-	min-width: 0;
-	min-height: 0;
-}
-
-#bluetooth.disabled     { color: @muted; }
-#bluetooth.disconnected { color: @muted; }
-#bluetooth.connected    { color: @accent; }
-
-/* Network */
 #network.disconnected { color: @error; }
 
-/* Battery */
+#bluetooth.off,
+#bluetooth.disabled,
+#bluetooth.disconnected { color: @muted; }
+
+#custom-nordvpn.connected    { color: @ok; }
+#custom-nordvpn.disconnected { color: @muted; }
+
 #battery.warning  { color: @warning; }
 #battery.critical {
 	color: @error;
@@ -200,50 +208,15 @@ window#waybar > box {
 #battery.charging { color: @info; }
 #battery.plugged  { color: @fg; }
 
+/* swaync-client -swb sets the class to the same key as format-icons */
+#custom-notification.notification,
+#custom-notification.inhibited-notification { color: @warning; }
+#custom-notification.dnd-none,
+#custom-notification.dnd-notification,
+#custom-notification.dnd-inhibited-none,
+#custom-notification.dnd-inhibited-notification { color: @muted; }
+
 @keyframes blink {
 	from { background: transparent; color: @error; }
-	to   { background: @error; color: @bg; }
-}
-
-#tray {
-	padding: 4px 4px;
-}
-
-/* NordVPN */
-#custom-nordvpn.connected    { color: @accent; }
-#custom-nordvpn.disconnected { color: @muted; }
-
-/* Notifications */
-#custom-notification.dnd { color: @muted; }
-
-/* Media player group */
-#group-player {
-	padding: 4px 0;
-}
-
-#mpris {
-	font-size: 18px;
-	padding: 4px 4px;
-	color: @ok;
-	background: transparent;
-	transition: all 0.1s ease;
-}
-
-#mpris.paused {
-	color: @muted;
-}
-
-#mpris:hover,
-#custom-player-prev:hover,
-#custom-player-next:hover {
-	color: @fg;
-}
-
-#custom-player-prev,
-#custom-player-next {
-	font-size: 14px;
-	padding: 2px 4px;
-	color: @muted;
-	background: transparent;
-	transition: all 0.1s ease;
+	to   { background: @error; color: @bg; border-radius: 8px; }
 }
