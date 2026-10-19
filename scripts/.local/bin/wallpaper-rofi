@@ -1,62 +1,152 @@
 #!/usr/bin/env bash
-# Rofi grid of wallpapers; the pick goes to wallpaper-picker.
+# One rofi window, two tabs (Tab / Shift+Tab to switch):
+#
+#   Wallpaper  Enter      set the image and theme from it
+#              Alt+Enter  set the image, keep the current palette
+#              Alt+R      random image (themed from it)
+#   Theme      Enter      apply a built-in wallust theme, keep the wallpaper
+#              Alt+R      random theme
+#
+#   wallpaper-rofi [dir]                 open on the Wallpaper tab
+#   wallpaper-rofi --show theme [dir]    open on the Theme tab (theme-rofi)
+#
+# rofi calls this same script back for each tab (--wall / --theme) using its
+# script-mode protocol: ROFI_RETV says how the row was picked, ROFI_INFO holds
+# the row's info field.
 set -euo pipefail
 
-WALL_DIR="${1:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/wallpapers}}"
 THUMB_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-thumbs"
 STATE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/current-wall"
+THEME_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/current-theme"
+BIN="$HOME/.local/bin"
 
-mapfile -t walls < <(
+# wallust may be a distro package (on PATH) or a `cargo install`.
+WALLUST=$(command -v wallust || echo "$HOME/.cargo/bin/wallust")
+
+list_walls() {
 	find -L "$WALL_DIR" -maxdepth 1 -type f \
 		\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) |
 		sort
-)
-[ "${#walls[@]}" -gt 0 ] || {
-	echo "wallpaper-rofi: no images in $WALL_DIR" >&2
-	exit 1
 }
 
-# rofi decodes every icon at full size on each open, which is what made this
-# menu slow; small cached thumbnails make it near instant after the first run.
 thumb_for() {
 	printf '%s/%s.jpg' "$THUMB_DIR" "$(printf '%s' "$1" | md5sum | cut -d' ' -f1)"
 }
 
-if command -v ffmpeg >/dev/null 2>&1; then
-	mkdir -p "$THUMB_DIR"
-	for f in "${walls[@]}"; do
-		t=$(thumb_for "$f")
-		[ "$t" -nt "$f" ] || printf '%s\0%s\0' "$f" "$t"
-	done | xargs -0 -r -n 2 -P "$(nproc)" \
-		sh -c 'ffmpeg -loglevel error -y -i "$0" -vf "scale=320:-2" -frames:v 1 "$1" </dev/null || true'
-fi
+# Run an action outside rofi and print nothing, which makes rofi close.
+run_detached() {
+	setsid -f "$@" >/dev/null 2>&1
+}
 
-current=$(cat "$STATE_FILE" 2>/dev/null || true)
-selected=0
-for i in "${!walls[@]}"; do
-	if [ "${walls[$i]}" = "$current" ]; then
-		selected=$i
-		break
-	fi
-done
+wall_mode() {
+	case "${ROFI_RETV:-0}" in
+	1) run_detached "$BIN/wallpaper-picker" "$ROFI_INFO" && exit 0 ;;
+	10) run_detached "$BIN/wallpaper-picker" --random "$WALL_DIR" && exit 0 ;;
+	11) run_detached "$BIN/wallpaper-picker" --wall-only "$ROFI_INFO" && exit 0 ;;
+	esac
 
-menu() {
+	local walls current selected=0 i t
+	mapfile -t walls < <(list_walls)
+	current=$(cat "$STATE_FILE" 2>/dev/null || true)
+	for i in "${!walls[@]}"; do
+		if [ "${walls[$i]}" = "$current" ]; then
+			selected=$i
+			break
+		fi
+	done
+
+	printf '\0prompt\x1fWallpaper\n'
+	printf '\0message\x1fEnter image + theme · Alt+Enter image only · Alt+R random · Tab themes\n'
+	printf '\0no-custom\x1ftrue\n'
+	# Without this rofi swallows the -kb-custom-N keys (Alt+R, Alt+Enter).
+	printf '\0use-hot-keys\x1ftrue\n'
+	printf '\0keep-selection\x1ftrue\n'
+	printf '\0new-selection\x1f%s\n' "$selected"
 	for f in "${walls[@]}"; do
 		t=$(thumb_for "$f")
 		[ -r "$t" ] || t=$f
-		printf '%s\0icon\x1f%s\n' "$(basename "$f")" "$t"
+		printf '%s\0icon\x1f%s\x1finfo\x1f%s\n' "$(basename "$f")" "$t" "$f"
 	done
 }
 
-# Alt+R (kb-custom-1, exit status 10) picks a random wallpaper instead.
-status=0
-CHOSEN=$(
-	menu | rofi -dmenu -i -p "Wallpaper  󰒝 Alt+R" -show-icons -selected-row "$selected" \
-		-kb-custom-1 "Alt+r" -theme ~/.config/rofi/wallpaper.rasi
-) || status=$?
+# Built-in themes get the same contrast fix as wallpaper palettes; many of
+# them have accents as dark as the background.
+apply_theme() {
+	mkdir -p "$(dirname "$THEME_STATE")"
+	echo "$1" >"$THEME_STATE"
+	run_detached sh -c '"$1" theme "$2" && "$3/wallust-contrast" && "$3/theme-reload"' \
+		sh "$WALLUST" "$1" "$BIN"
+	exit 0
+}
 
-case $status in
-0) exec "$HOME/.local/bin/wallpaper-picker" "$WALL_DIR/$CHOSEN" ;;
-10) exec "$HOME/.local/bin/wallpaper-picker" --random "$WALL_DIR" ;;
-*) exit 1 ;;
+theme_mode() {
+	# Light themes are already filtered out by theme-swatches.
+	local themes current selected=0 i
+	mapfile -t themes < <("$BIN/theme-swatches")
+
+	case "${ROFI_RETV:-0}" in
+	1) apply_theme "$1" ;;
+	10) apply_theme "$(printf '%s\n' "${themes[@]%%$'\t'*}" | shuf -n 1)" ;;
+	esac
+
+	current=$(cat "$THEME_STATE" 2>/dev/null || true)
+	for i in "${!themes[@]}"; do
+		if [ "${themes[$i]%%$'\t'*}" = "$current" ]; then
+			selected=$i
+			break
+		fi
+	done
+
+	printf '\0prompt\x1fTheme\n'
+	printf '\0message\x1fEnter apply theme (wallpaper unchanged) · Alt+R random · Tab wallpapers\n'
+	printf '\0no-custom\x1ftrue\n'
+	# Without this rofi swallows the -kb-custom-N keys (Alt+R, Alt+Enter).
+	printf '\0use-hot-keys\x1ftrue\n'
+	printf '\0keep-selection\x1ftrue\n'
+	printf '\0new-selection\x1f%s\n' "$selected"
+	for i in "${themes[@]}"; do
+		printf '%s\0icon\x1f%s\n' "${i%%$'\t'*}" "${i#*$'\t'}"
+	done
+}
+
+case "${1:-}" in
+--wall) wall_mode ;;
+--theme) shift; theme_mode "$@" ;;
+*)
+	show=Wallpaper
+	if [ "${1:-}" = "--show" ]; then
+		[ "${2:-}" = theme ] && show=Theme
+		shift 2
+	fi
+	# Exported: rofi runs the tab scripts with this environment.
+	export WALL_DIR="${1:-${WALLPAPER_DIR:-$HOME/Pictures/wallpapers/wallpapers}}"
+
+	[ -n "$(list_walls)" ] || {
+		echo "wallpaper-rofi: no images in $WALL_DIR" >&2
+		exit 1
+	}
+
+	# rofi decodes every icon at full size on each open, which is what made this
+	# menu slow; small cached thumbnails make it near instant after the first run.
+	if command -v ffmpeg >/dev/null 2>&1; then
+		mkdir -p "$THUMB_DIR"
+		list_walls | while IFS= read -r f; do
+			t=$(thumb_for "$f")
+			[ "$t" -nt "$f" ] || printf '%s\0%s\0' "$f" "$t"
+		done | xargs -0 -r -n 2 -P "$(nproc)" \
+			sh -c 'ffmpeg -loglevel error -y -i "$0" -vf "scale=320:-2" -frames:v 1 "$1" </dev/null || true'
+	fi
+
+	# Tab switches tabs rather than moving the selection; Alt+R and Alt+Enter
+	# reach the Wallpaper tab as ROFI_RETV 10 and 11.
+	self=$(realpath "$0")
+	exec rofi -show "$show" \
+		-modi "Wallpaper:$self --wall,Theme:$self --theme" \
+		-show-icons -i \
+		-kb-element-next "" -kb-element-prev "" \
+		-kb-mode-next "Tab,Control+Tab,Shift+Right" \
+		-kb-mode-previous "ISO_Left_Tab,Control+ISO_Left_Tab,Shift+Left" \
+		-kb-custom-1 "Alt+r" -kb-custom-2 "Alt+Return" \
+		-theme ~/.config/rofi/wallpaper.rasi
+	;;
 esac

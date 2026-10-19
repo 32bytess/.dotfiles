@@ -8,8 +8,10 @@ waybar/rofi/swaync/obsidian invisible. This runs as a post-step after
 `wallust run`: it reads ~/.cache/wallust/current.json, lightens each color
 that misses its minimum WCAG contrast ratio against the background (in OKLCH,
 so the hue is kept), and re-renders every template through `wallust cs`.
+It also runs after built-in `wallust theme`s, many of which are just as dim.
 
-Already-readable colors are left exactly as they are.
+Already-readable colors are left exactly as they are, and light-background
+palettes are left alone entirely. theme-swatches imports fix() and is_light().
 """
 
 import json
@@ -27,6 +29,7 @@ TEXT = 7.0  # foreground and the light greys
 ACCENT = 4.5  # colors drawn as text: errors, accents, tmux/kitty colors
 MUTED = 4.5  # color8: comments, dimmed text
 SURFACE = 1.35  # color0: panels sitting on the background, never text
+SURFACE_MAX = 3.0  # ...and not so bright that text on it disappears
 
 MINIMUMS = {
     "foreground": TEXT,
@@ -133,14 +136,27 @@ def surface(bg, fg, minimum: float) -> str:
     return fmt(search(lambda t: tuple(b + t * (f - b) for b, f in zip(bg, fg)), bg, minimum))
 
 
+def is_light(p: dict) -> bool:
+    """Light-background palettes; fix() only lightens, so it can't help them."""
+    return luminance(parse(p["background"])) > luminance(parse(p["foreground"]))
+
+
+def fix(p: dict) -> dict:
+    """The palette with every color raised to its minimum contrast."""
+    bg = parse(p["background"])
+    fixed = {k: ensure(v, bg, MINIMUMS[k]) if k in MINIMUMS else v for k, v in p.items()}
+    if not SURFACE <= contrast(parse(p["color0"]), bg) <= SURFACE_MAX:
+        fixed["color0"] = surface(bg, parse(p["foreground"]), SURFACE)
+    return fixed
+
+
 def main() -> None:
     if not PALETTE.exists():
         sys.exit(f"wallust-contrast: palette not found at {PALETTE}; run wallust first")
     p = json.loads(PALETTE.read_text())
-    bg = parse(p["background"])
-    fixed = {k: ensure(v, bg, MINIMUMS[k]) if k in MINIMUMS else v for k, v in p.items()}
-    if contrast(parse(p["color0"]), bg) < SURFACE:
-        fixed["color0"] = surface(bg, parse(p["foreground"]), SURFACE)
+    if is_light(p):
+        return
+    fixed = fix(p)
 
     if "--dry-run" in sys.argv:
         for k, v in fixed.items():

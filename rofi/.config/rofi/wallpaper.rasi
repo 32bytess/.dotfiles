@@ -5,7 +5,28 @@ window {
 }
 
 mainbox {
-    children: [inputbar, listview];
+    children: [inputbar, mode-switcher, message, listview];
+}
+
+mode-switcher {
+    spacing: 8px;
+}
+
+button {
+    padding:          6px;
+    border-radius:    8px;
+    background-color: @bg-alt;
+    text-color:       @fg-dim;
+}
+
+button selected {
+    background-color: @accent;
+    text-color:       @bg;
+}
+
+textbox {
+    text-color:       @fg-dim;
+    horizontal-align: 0.5;
 }
 
 listview {
@@ -34,5 +55,4 @@ element-icon {
 element-text {
     horizontal-align: 0.5;
     padding:          4px 0 0 0;
-    str:              "";
 }

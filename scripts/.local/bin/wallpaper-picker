@@ -3,6 +3,7 @@
 #
 #   wallpaper-picker <image>         set <image>, regenerate the palette, reload apps
 #   wallpaper-picker --random [dir]  same, with a random image from dir (not the current one)
+#   wallpaper-picker --wall-only <image>  set <image> but keep the current palette
 #   wallpaper-picker --restore       put the last wallpaper back (login); palette untouched
 set -euo pipefail
 
@@ -30,6 +31,13 @@ case "${1:-}" in
 	[ -r "$wall" ] && set_wallpaper "$wall"
 	exit 0
 	;;
+--wall-only)
+	wall=$(realpath "${2:?usage: wallpaper-picker --wall-only <image>}")
+	set_wallpaper "$wall"
+	mkdir -p "$(dirname "$STATE_FILE")"
+	echo "$wall" >"$STATE_FILE"
+	exit 0
+	;;
 --random)
 	dir="${2:-$WALL_DIR}"
 	current=$(cat "$STATE_FILE" 2>/dev/null || true)
@@ -44,7 +52,7 @@ case "${1:-}" in
 	fi
 	;;
 "")
-	echo "usage: wallpaper-picker <image> | --random [dir] | --restore" >&2
+	echo "usage: wallpaper-picker <image> | --wall-only <image> | --random [dir] | --restore" >&2
 	exit 2
 	;;
 *)
