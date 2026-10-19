@@ -17,6 +17,15 @@ list_projects() {
 			! -name '.*' -print 2>/dev/null
 	fi
 
+	# Multi-channel repos (e.g. monorepos): each channels/<name> that has
+	# its own channel.json or CLAUDE.md opens as a project of its own.
+	if [[ -d "$HOME/projects" ]]; then
+		find "$HOME/projects" -mindepth 3 -maxdepth 4 -type d \
+			-path '*/channels/*' ! -name '.*' \
+			\( -exec test -e '{}/channel.json' \; -o \
+			-exec test -e '{}/CLAUDE.md' \; \) -print 2>/dev/null | sort
+	fi
+
 	local path
 	for path in \
 		"$HOME/dotfiles" \
@@ -47,7 +56,8 @@ selected=$(realpath "$selected")
 
 if [[ "$selected" == "$HOME" ]]; then
 	selected_name="~"
-elif git_root=$(git -C "$selected" rev-parse --show-toplevel 2>/dev/null); then
+elif git_root=$(git -C "$selected" rev-parse --show-toplevel 2>/dev/null) &&
+	[[ "$(realpath "$git_root")" == "$selected" ]]; then
 	selected_name=$(basename "$git_root")
 else
 	selected_name=$(basename "$selected")
@@ -69,6 +79,25 @@ mapfile -t workspace_rows < <(
 	' <<<"$workspace_json"
 )
 
+# Projects nested inside the selected one (e.g. <repo>/channels/*) own their
+# own workspaces, so a pane inside one of them does not count as the parent.
+nested_projects=()
+if [[ "$selected" != "$HOME" ]]; then
+	mapfile -t nested_projects < <(
+		list_projects | while IFS= read -r path; do
+			[[ "$path" == "$selected/"* ]] && printf '%s\n' "$path"
+		done
+	)
+fi
+
+in_nested_project() {
+	local path
+	for path in "${nested_projects[@]}"; do
+		[[ "$1" == "$path" || "$1" == "$path/"* ]] && return 0
+	done
+	return 1
+}
+
 workspace_id=
 for row in "${workspace_rows[@]}"; do
 	IFS=$'\t' read -r candidate_id _ <<<"$row"
@@ -79,7 +108,8 @@ for row in "${workspace_rows[@]}"; do
 		pane_cwd=$(realpath -m "$pane_cwd")
 
 		if [[ "$pane_cwd" == "$selected" ]] ||
-			[[ "$selected" != "$HOME" && "$pane_cwd" == "$selected/"* ]]; then
+			[[ "$selected" != "$HOME" && "$pane_cwd" == "$selected/"* ]] &&
+			! in_nested_project "$pane_cwd"; then
 			workspace_id=$candidate_id
 			break 2
 		fi
