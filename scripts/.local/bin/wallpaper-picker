@@ -61,8 +61,11 @@ fi
 
 set_wallpaper "$FULL_PATH"
 
-# Regenerate the color palette from the wallpaper, then reload everything
-"$WALLUST" run "$FULL_PATH" && "$HOME/.local/bin/theme-reload"
+# Regenerate the color palette from the wallpaper, lift any colors too dark to
+# read against the background, then reload everything
+"$WALLUST" run "$FULL_PATH" &&
+	"$HOME/.local/bin/wallust-contrast" &&
+	"$HOME/.local/bin/theme-reload"
 
 # Remember the wallpaper so it is restored on next login.
 mkdir -p "$(dirname "$STATE_FILE")"

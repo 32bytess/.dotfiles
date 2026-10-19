@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Raise the contrast of the palette `wallust run` just generated.
+
+wallust's own `check_contrast` lets accents through at under 2:1 against the
+background (dark wallpapers routinely give an unreadable color1), and color0
+can come out identical to the background, which makes every "surface" in
+waybar/rofi/swaync/obsidian invisible. This runs as a post-step after
+`wallust run`: it reads ~/.cache/wallust/current.json, lightens each color
+that misses its minimum WCAG contrast ratio against the background (in OKLCH,
+so the hue is kept), and re-renders every template through `wallust cs`.
+
+Already-readable colors are left exactly as they are.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+PALETTE = HOME / ".cache/wallust/current.json"
+FIXED = HOME / ".cache/wallust/contrast.json"
+
+# Minimum contrast against the background, per role.
+TEXT = 7.0  # foreground and the light greys
+ACCENT = 4.5  # colors drawn as text: errors, accents, tmux/kitty colors
+MUTED = 4.5  # color8: comments, dimmed text
+SURFACE = 1.35  # color0: panels sitting on the background, never text
+
+MINIMUMS = {
+    "foreground": TEXT,
+    "cursor": ACCENT,
+    "color0": SURFACE,
+    "color7": TEXT,
+    "color8": MUTED,
+    "color15": TEXT,
+    **{f"color{i}": ACCENT for i in (1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14)},
+}
+
+
+def to_linear(c: float) -> float:
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def to_srgb(c: float) -> float:
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def parse(s: str) -> tuple[float, float, float]:
+    s = s.lstrip("#")
+    return tuple(to_linear(int(s[i : i + 2], 16) / 255) for i in (0, 2, 4))
+
+
+def fmt(rgb: tuple[float, float, float]) -> str:
+    return "#" + "".join(f"{round(to_srgb(c) * 255):02X}" for c in rgb)
+
+
+def luminance(rgb) -> float:
+    r, g, b = rgb
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b) -> float:
+    hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def to_oklab(rgb):
+    r, g, b = rgb
+    l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
+    m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
+    s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) ** (1 / 3)
+    return (
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+    )
+
+
+def from_oklab(lab):
+    L, a, b = lab
+    l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    return (
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960771 * l - 0.7034186147 * m + 1.7076147010 * s,
+    )
+
+
+def in_gamut(rgb) -> bool:
+    return all(-1e-6 <= c <= 1 + 1e-6 for c in rgb)
+
+
+def with_lightness(lab, L):
+    """Same hue at lightness L, shedding chroma until it fits in sRGB."""
+    _, a, b = lab
+    for _ in range(30):
+        rgb = from_oklab((L, a, b))
+        if in_gamut(rgb):
+            break
+        a, b = a * 0.9, b * 0.9
+    return tuple(min(1.0, max(0.0, c)) for c in rgb)
+
+
+def search(make, bg, minimum: float):
+    """Smallest step t in [0, 1] whose make(t) reaches the minimum contrast."""
+    # A little headroom so rounding to 8-bit hex cannot drop it back under.
+    minimum += 0.05
+    lo, hi = 0.0, 1.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if contrast(make(mid), bg) >= minimum:
+            hi = mid
+        else:
+            lo = mid
+    return make(hi)
+
+
+def ensure(color: str, bg, minimum: float) -> str:
+    rgb = parse(color)
+    if contrast(rgb, bg) >= minimum:
+        return color
+    lab = to_oklab(rgb)
+    return fmt(search(lambda t: with_lightness(lab, lab[0] + t * (1 - lab[0])), bg, minimum))
+
+
+def surface(bg, fg, minimum: float) -> str:
+    """Background blended toward the foreground, so it keeps the theme's tint
+    (lightening a near-black color0 on its own turns it a saturated blue)."""
+    return fmt(search(lambda t: tuple(b + t * (f - b) for b, f in zip(bg, fg)), bg, minimum))
+
+
+def main() -> None:
+    if not PALETTE.exists():
+        sys.exit(f"wallust-contrast: palette not found at {PALETTE}; run wallust first")
+    p = json.loads(PALETTE.read_text())
+    bg = parse(p["background"])
+    fixed = {k: ensure(v, bg, MINIMUMS[k]) if k in MINIMUMS else v for k, v in p.items()}
+    if contrast(parse(p["color0"]), bg) < SURFACE:
+        fixed["color0"] = surface(bg, parse(p["foreground"]), SURFACE)
+
+    if "--dry-run" in sys.argv:
+        for k, v in fixed.items():
+            if v != p[k]:
+                print(f"{k:10} {p[k]} -> {v}")
+        return
+    if fixed == p:
+        return
+
+    FIXED.write_text(
+        json.dumps(
+            {
+                "special": {k: fixed[k] for k in ("background", "foreground", "cursor")},
+                "colors": {f"color{i}": fixed[f"color{i}"] for i in range(16)},
+            },
+            indent=2,
+        )
+    )
+    # wallust may be a distro package (on PATH) or a `cargo install`.
+    wallust = shutil.which("wallust") or str(HOME / ".cargo/bin/wallust")
+    subprocess.run([wallust, "cs", "-q", "-f", "pywal", str(FIXED)], check=True)
+
+
+if __name__ == "__main__":
+    main()
