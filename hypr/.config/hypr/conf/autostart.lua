@@ -47,7 +47,9 @@ hl.on("hyprland.start", function()
 			.. "'"
 	)
 
-	hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/waybar")
+	-- The bar is Quickshell (quickshell/ package); waybar only until it is
+	-- installed.
+	hl.exec_cmd("sh -c 'command -v qs >/dev/null && exec qs || exec \"$HOME/.local/bin/waybar\"'")
 	hl.exec_cmd("sh -c '" .. try_exec(POLKIT_AGENT) .. "'")
 	hl.exec_cmd("kwalletd6")
 	hl.exec_cmd("swaync")
@@ -67,7 +69,7 @@ hl.on("hyprland.start", function()
 	)
 
 	-- Tray apps register as StatusNotifierItems with the StatusNotifierWatcher,
-	-- which waybar itself owns. Launching them before waybar has claimed the
+	-- which the bar itself owns. Launching them before the bar has claimed the
 	-- bus name loses the race and the icons never appear (nm-applet falls back
 	-- to legacy XEmbed, invisible on Wayland). Wait for the watcher first.
 	hl.exec_cmd(

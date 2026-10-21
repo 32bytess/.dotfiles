@@ -1,0 +1,202 @@
+import QtQuick
+import Quickshell
+import Quickshell.Hyprland
+import Quickshell.Wayland
+
+// The surface is always wide enough for the open bar; only `island` changes
+// size. Resizing the layer surface itself every frame is what makes bars
+// stutter, so the animation stays inside Qt Quick and the input mask follows
+// the island, leaving the rest of the surface click-through.
+PanelWindow {
+	id: bar
+
+	required property ShellScreen modelData
+
+	readonly property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
+	readonly property bool pinned: monitor !== null && BarState.pinned.indexOf(monitor.name) >= 0
+	property bool hoverHeld: false
+	readonly property bool expanded: pinned || hoverHeld
+
+	// 0 = strip, 1 = open bar. Everything visual is derived from this.
+	property real progress: expanded ? 1 : 0
+	Behavior on progress {
+		NumberAnimation {
+			duration: bar.expanded ? 280 : 220
+			easing.type: bar.expanded ? Easing.OutCubic : Easing.InOutCubic
+		}
+	}
+
+	readonly property int edgeGap: 4
+	readonly property int openGap: 8
+	readonly property int stripWidth: 6
+	readonly property int openWidth: 44
+
+	screen: modelData
+	anchors {
+		left: true
+		top: true
+		bottom: true
+	}
+	implicitWidth: openGap + openWidth + 8
+	// Windows tile against the strip only; the open bar floats over them.
+	exclusiveZone: edgeGap + stripWidth
+	color: "transparent"
+
+	WlrLayershell.namespace: "qs-bar"
+	WlrLayershell.layer: WlrLayer.Top
+
+	mask: Region {
+		item: hotZone
+	}
+
+	// Short open delay so sweeping the pointer past the edge doesn't pop the
+	// bar; a longer close delay so leaving it for a moment doesn't drop it.
+	Timer {
+		id: openTimer
+		interval: 120
+		onTriggered: bar.hoverHeld = true
+	}
+
+	Timer {
+		id: closeTimer
+		interval: 350
+		onTriggered: bar.hoverHeld = false
+	}
+
+	Item {
+		id: hotZone
+
+		height: parent.height
+		// A few pixels wider than the strip, so it is easy to hit.
+		width: Math.max(14, island.x + island.width + 2)
+
+		HoverHandler {
+			onHoveredChanged: {
+				if (hovered) {
+					closeTimer.stop();
+					openTimer.restart();
+				} else {
+					openTimer.stop();
+					closeTimer.restart();
+				}
+			}
+		}
+
+		Rectangle {
+			id: island
+
+			x: bar.edgeGap + (bar.openGap - bar.edgeGap) * bar.progress
+			y: 8
+			width: bar.stripWidth + (bar.openWidth - bar.stripWidth) * bar.progress
+			height: parent.height - 16
+			radius: 3 + 11 * bar.progress
+			color: Qt.alpha(Theme.bg, 0.75 + 0.25 * bar.progress)
+			border.width: 1
+			border.color: Qt.alpha(Theme.accent, bar.progress)
+			clip: true
+
+			WorkspaceDots {
+				anchors.centerIn: parent
+				monitor: bar.monitor
+				opacity: Math.max(0, 1 - bar.progress * 2.5)
+				visible: opacity > 0
+			}
+
+			Item {
+				id: full
+
+				width: bar.openWidth
+				height: parent.height
+				x: -10 * (1 - bar.progress)
+				opacity: Math.max(0, (bar.progress - 0.35) / 0.65)
+				visible: opacity > 0
+
+				Column {
+					anchors.top: parent.top
+					anchors.topMargin: 6
+					width: parent.width
+
+					BarIcon {
+						icon: "\u{f30a}"
+						size: 18
+						tooltip: ""
+						onClicked: BarState.run("pkill rofi || rofi -show drun")
+					}
+
+					Clock {}
+				}
+
+				Workspaces {
+					anchors.centerIn: parent
+					monitor: bar.monitor
+				}
+
+				Column {
+					anchors.bottom: parent.bottom
+					anchors.bottomMargin: 6
+					width: parent.width
+
+					SystemStats {}
+					Media {}
+					Tray {
+						window: bar
+					}
+					Language {}
+					Connectivity {}
+					Audio {}
+					Battery {}
+					Notifications {}
+
+					BarIcon {
+						icon: "\u{f0425}"
+						color: Theme.error
+						onClicked: BarState.run("$HOME/.config/hypr/scripts/power-menu")
+					}
+				}
+			}
+		}
+	}
+
+	// One tooltip per bar, shown for whichever of its items Tip points at.
+	PopupWindow {
+		id: tipWindow
+
+		readonly property Item target: Tip.target !== null && bar.owns(Tip.target) ? Tip.target : null
+		readonly property string text: target !== null ? target.tooltip : ""
+
+		visible: text !== "" && bar.expanded
+		anchor.window: bar
+		anchor.rect.x: island.x + island.width + 6
+		anchor.rect.y: target !== null
+			? Math.max(0, target.mapToItem(hotZone, 0, target.height / 2).y - implicitHeight / 2)
+			: 0
+		implicitWidth: tipText.implicitWidth + 16
+		implicitHeight: tipText.implicitHeight + 10
+		color: "transparent"
+
+		Rectangle {
+			anchors.fill: parent
+			color: Theme.bg
+			border.width: 1
+			border.color: Theme.accent
+			radius: 10
+
+			Text {
+				id: tipText
+				anchors.centerIn: parent
+				text: tipWindow.text
+				color: Theme.fg
+				font.family: Theme.font
+				font.pixelSize: 13
+			}
+		}
+	}
+
+	function owns(item) {
+		for (let p = item; p; p = p.parent) {
+			if (p === island)
+				return true;
+		}
+		return false;
+	}
+}

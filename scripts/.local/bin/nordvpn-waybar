@@ -27,6 +27,7 @@ status_json() {
 
 changed() {
 	pkill -RTMIN+8 waybar 2>/dev/null
+	qs ipc call bar refresh vpn >/dev/null 2>&1
 	out=$(nordvpn status 2>/dev/null)
 	if [ "$(field Status)" = "Connected" ]; then
 		notify-send -a NordVPN -i nordvpn-gui "VPN connected" \

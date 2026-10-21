@@ -151,8 +151,8 @@ hl.bind(mod .. " + SHIFT + X", hl.dsp.exec_cmd("swaylock -f"))
 -- Switch focus between monitors
 hl.bind(mod .. " + semicolon", hl.dsp.focus({ monitor = "next" }))
 
--- Toggle waybar visibility
-hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("pkill -USR1 waybar"))
+-- Pin the bar open on the focused monitor (it otherwise opens on hover)
+hl.bind(mod .. " + SHIFT + B", hl.dsp.exec_cmd("qs ipc call bar toggle"))
 
 -- Wallpaper / theme
 hl.bind(mod .. " + SHIFT + U", hl.dsp.exec_cmd(home .. "/.local/bin/wallpaper-rofi " .. wallpaper_dir))

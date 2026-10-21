@@ -2,7 +2,7 @@
 --
 -- Apps are opaque: a translucent browser or editor makes the GPU re-blur the
 -- wallpaper behind it on every frame, and text reads worse. Glass is kept for
--- the pieces that show the wallpaper off -- waybar, rofi and notifications
+-- the pieces that show the wallpaper off -- the bar, rofi and notifications
 -- (layer rules in conf/rules.lua), kitty (its own background_opacity), and the
 -- small utility windows listed below.
 
