@@ -1,33 +1,68 @@
 #!/bin/sh
-# Waybar helper for NordVPN.
+# Waybar / SwayNC helper for NordVPN.
 #   nordvpn-waybar status  -> emit JSON for a custom module
 #   nordvpn-waybar toggle  -> connect (quick) when down, disconnect when up
+#   nordvpn-waybar pick    -> rofi country picker
+#   nordvpn-waybar active  -> print true/false (SwayNC toggle update-command)
+# After a change it notifies and pokes waybar (signal 8, see custom/nordvpn).
+
+field() {
+	printf '%s\n' "$out" | sed -n "s/^$1: *//p"
+}
+
+is_connected() {
+	nordvpn status 2>/dev/null | grep -q '^Status: Connected'
+}
 
 status_json() {
 	out=$(nordvpn status 2>/dev/null)
-	state=$(printf '%s\n' "$out" | sed -n 's/^Status: *//p')
 
-	if [ "$state" = "Connected" ]; then
-		country=$(printf '%s\n' "$out" | sed -n 's/^Country: *//p')
-		city=$(printf '%s\n' "$out" | sed -n 's/^City: *//p')
-		server=$(printf '%s\n' "$out" | sed -n 's/^Server: *//p')
-		ip=$(printf '%s\n' "$out" | sed -n 's/^IP: *//p')
-		tooltip="NordVPN: Connected\n$server\n$city, $country\n$ip"
+	if [ "$(field Status)" = "Connected" ]; then
+		tooltip="NordVPN: Connected\n$(field Server)\n$(field City), $(field Country)\n$(field IP)"
 		printf '{"text":"\xf3\xb0\xa6\x9d","class":"connected","tooltip":"%s"}\n' "$tooltip"
 	else
 		printf '{"text":"\xf3\xb0\xa6\x9e","class":"disconnected","tooltip":"NordVPN: Disconnected"}\n'
 	fi
 }
 
+changed() {
+	pkill -RTMIN+8 waybar 2>/dev/null
+	out=$(nordvpn status 2>/dev/null)
+	if [ "$(field Status)" = "Connected" ]; then
+		notify-send -a NordVPN -i nordvpn-gui "VPN connected" \
+			"$(printf '%s, %s\n%s\n%s' "$(field City)" "$(field Country)" "$(field Server)" "$(field IP)")"
+	else
+		notify-send -a NordVPN -i nordvpn-gui "VPN disconnected"
+	fi
+}
+
 toggle() {
-	if nordvpn status 2>/dev/null | grep -q '^Status: Connected'; then
+	if is_connected; then
 		nordvpn disconnect
 	else
 		nordvpn connect
 	fi
+	changed
+}
+
+pick() {
+	choice=$({
+		echo "Quick connect"
+		is_connected && echo "Disconnect"
+		nordvpn countries 2>/dev/null | tr -d '\r' | grep -v '^\s*$'
+	} | rofi -dmenu -i -p "VPN" -theme ~/.config/rofi/theme.rasi) || exit 0
+
+	case "$choice" in
+	"Quick connect") nordvpn connect ;;
+	Disconnect) nordvpn disconnect ;;
+	*) nordvpn connect "$(printf '%s' "$choice" | tr ' ' '_')" ;;
+	esac
+	changed
 }
 
 case "$1" in
-toggle) toggle ;;
+toggle) toggle >/dev/null ;;
+pick) pick >/dev/null ;;
+active) is_connected && echo true || echo false ;;
 *) status_json ;;
 esac

@@ -6,14 +6,14 @@
 	"control-center-layer": "top",
 	"layer-shell": true,
 	"cssPriority": "application",
-	"control-center-margin-top": 4,
-	"control-center-margin-bottom": 4,
+	"control-center-margin-top": 8,
+	"control-center-margin-bottom": 8,
 	"control-center-margin-right": 0,
-	"control-center-margin-left": 4,
+	"control-center-margin-left": 8,
 	"notification-2fa-action": true,
 	"notification-inline-replies": false,
 	"fit-to-screen": true,
-	"control-center-width": 360,
+	"control-center-width": 400,
 	"control-center-height": 600,
 	"notification-window-width": 360,
 	"keyboard-shortcuts": true,
@@ -24,8 +24,7 @@
 	"script-fail-notify": true,
 	"widgets": [
 		"title",
-		"dnd",
-		"buttons-grid#connectivity",
+		"buttons-grid#quick",
 		"volume",
 		"backlight",
 		"mpris",
@@ -38,32 +37,43 @@
 			"clear-all-button": true,
 			"button-text": "Clear All"
 		},
-		"dnd": {
-			"text": "Do Not Disturb"
-		},
-		"buttons-grid#connectivity": {
-			"buttons-per-row": 3,
+		"buttons-grid#quick": {
+			"buttons-per-row": 5,
 			"actions": [
 				{
-					"label": "󰂯",
+					"label": "󰂯\nBT",
 					"type": "toggle",
 					"active": false,
 					"command": "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off || bluetoothctl power on",
 					"update-command": "bluetoothctl show | grep -q 'Powered: yes' && echo true || echo false"
 				},
 				{
-					"label": "󰤨",
+					"label": "󰤨\nWi-Fi",
 					"type": "toggle",
 					"active": false,
 					"command": "nmcli radio wifi | grep -q enabled && nmcli radio wifi off || nmcli radio wifi on",
 					"update-command": "nmcli radio wifi | grep -q enabled && echo true || echo false"
 				},
 				{
-					"label": "󰁫",
+					"label": "󰦝\nVPN",
+					"type": "toggle",
+					"active": false,
+					"command": "$HOME/.local/bin/nordvpn-waybar toggle",
+					"update-command": "$HOME/.local/bin/nordvpn-waybar active"
+				},
+				{
+					"label": "󰀝\nPlane",
 					"type": "toggle",
 					"active": false,
 					"command": "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off; nmcli radio wifi | grep -q enabled && nmcli radio wifi off",
 					"update-command": "bluetoothctl show | grep -q 'Powered: no' && nmcli radio wifi | grep -q disabled && echo true || echo false"
+				},
+				{
+					"label": "󰂛\nDND",
+					"type": "toggle",
+					"active": false,
+					"command": "swaync-client -d -sw",
+					"update-command": "swaync-client -D -sw"
 				}
 			]
 		},
@@ -71,22 +81,22 @@
 			"buttons-per-row": 4,
 			"actions": [
 				{
-					"label": "󰌾",
+					"label": "󰌾\nLock",
 					"type": "normal",
 					"command": "loginctl lock-session"
 				},
 				{
-					"label": "󰍃",
+					"label": "󰍃\nLogout",
 					"type": "normal",
-					"command": "swaymsg exit"
+					"command": "loginctl terminate-session \"$XDG_SESSION_ID\""
 				},
 				{
-					"label": "󰜉",
+					"label": "󰜉\nReboot",
 					"type": "normal",
 					"command": "systemctl reboot"
 				},
 				{
-					"label": "󰐥",
+					"label": "󰐥\nOff",
 					"type": "normal",
 					"command": "systemctl poweroff"
 				}

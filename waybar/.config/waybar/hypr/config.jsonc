@@ -216,8 +216,10 @@
 		"exec-if": "command -v nordvpn",
 		"exec": "$HOME/.local/bin/nordvpn-waybar status",
 		"interval": 10,
+		// nordvpn-waybar sends RTMIN+8 after a change, so the icon flips at once.
+		"signal": 8,
 		"on-click": "$HOME/.local/bin/nordvpn-waybar toggle",
-		"on-click-right": "nordvpn settings",
+		"on-click-right": "$HOME/.local/bin/nordvpn-waybar pick",
 		"escape": true,
 	},
 }
