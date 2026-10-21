@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 
 // The surface is always wide enough for the open bar; only `island` changes
-// size. Resizing the layer surface itself every frame is what makes bars
+// size on screen. Resizing the layer surface itself every frame is what makes bars
 // stutter, so the animation stays inside Qt Quick and the input mask follows
 // the island, leaving the rest of the surface click-through.
 PanelWindow {
@@ -28,8 +28,8 @@ PanelWindow {
 
 	readonly property int edgeGap: 4
 	readonly property int openGap: 8
-	readonly property int stripWidth: 6
-	readonly property int openWidth: 44
+	readonly property int stripWidth: 14
+	readonly property int openWidth: 56
 
 	screen: modelData
 	anchors {
@@ -38,8 +38,10 @@ PanelWindow {
 		bottom: true
 	}
 	implicitWidth: openGap + openWidth + 8
-	// Windows tile against the strip only; the open bar floats over them.
-	exclusiveZone: edgeGap + stripWidth
+	// Windows make room for the open bar too. The zone jumps to its final
+	// size and Hyprland animates the windows across; following `progress`
+	// would resize every window on every frame.
+	exclusiveZone: expanded ? openGap + openWidth : edgeGap + stripWidth
 	color: "transparent"
 
 	WlrLayershell.namespace: "qs-bar"
@@ -68,7 +70,7 @@ PanelWindow {
 
 		height: parent.height
 		// A few pixels wider than the strip, so it is easy to hit.
-		width: Math.max(14, island.x + island.width + 2)
+		width: Math.max(22, island.x + island.width + 2)
 
 		HoverHandler {
 			onHoveredChanged: {
@@ -89,7 +91,7 @@ PanelWindow {
 			y: 8
 			width: bar.stripWidth + (bar.openWidth - bar.stripWidth) * bar.progress
 			height: parent.height - 16
-			radius: 3 + 11 * bar.progress
+			radius: 5 + 11 * bar.progress
 			color: Qt.alpha(Theme.bg, 0.75 + 0.25 * bar.progress)
 			border.width: 1
 			border.color: Qt.alpha(Theme.accent, bar.progress)
@@ -111,46 +113,67 @@ PanelWindow {
 				opacity: Math.max(0, (bar.progress - 0.35) / 0.65)
 				visible: opacity > 0
 
+				// Groups are 44px cards centered in the 56px bar.
 				Column {
 					anchors.top: parent.top
 					anchors.topMargin: 6
-					width: parent.width
+					anchors.horizontalCenter: parent.horizontalCenter
+					spacing: 6
 
-					BarIcon {
-						icon: "\u{f30a}"
-						size: 18
-						tooltip: ""
-						onClicked: BarState.run("pkill rofi || rofi -show drun")
+					Group {
+						BarIcon {
+							icon: "\u{f30a}"
+							size: 20
+							onClicked: BarState.run("pkill rofi || rofi -show drun")
+						}
+
+						Clock {}
 					}
-
-					Clock {}
 				}
 
-				Workspaces {
+				Group {
 					anchors.centerIn: parent
-					monitor: bar.monitor
+
+					Workspaces {
+						monitor: bar.monitor
+					}
 				}
 
 				Column {
 					anchors.bottom: parent.bottom
 					anchors.bottomMargin: 6
-					width: parent.width
+					anchors.horizontalCenter: parent.horizontalCenter
+					spacing: 6
 
-					SystemStats {}
-					Media {}
-					Tray {
-						window: bar
+					Group {
+						SystemStats {}
+						Media {}
 					}
-					Language {}
-					Connectivity {}
-					Audio {}
-					Battery {}
-					Notifications {}
 
-					BarIcon {
-						icon: "\u{f0425}"
-						color: Theme.error
-						onClicked: BarState.run("$HOME/.config/hypr/scripts/power-menu")
+					Group {
+						visible: tray.count > 0
+
+						Tray {
+							id: tray
+							window: bar
+						}
+					}
+
+					Group {
+						Language {}
+						Connectivity {}
+						Audio {}
+						Battery {}
+					}
+
+					Group {
+						Notifications {}
+
+						BarIcon {
+							icon: "\u{f0425}"
+							color: Theme.error
+							onClicked: BarState.run("$HOME/.config/hypr/scripts/power-menu")
+						}
 					}
 				}
 			}

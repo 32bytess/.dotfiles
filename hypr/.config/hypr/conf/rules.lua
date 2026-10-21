@@ -39,6 +39,8 @@ local glass_layers = {
 	{ name = "swaync-notif", namespace = "swaync-notification-window" },
 	{ name = "waybar-blur", namespace = "waybar" },
 	{ name = "qs-bar-blur", namespace = "qs-bar" },
+	{ name = "qs-notif-blur", namespace = "qs-notifications" },
+	{ name = "qs-cc-blur", namespace = "qs-control-center" },
 	{ name = "rofi-blur", namespace = "rofi" },
 }
 for _, layer in ipairs(glass_layers) do

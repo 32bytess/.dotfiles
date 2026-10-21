@@ -1,51 +1,80 @@
 import QtQuick
 
-// One glyph button: hover brightens it and shows `tooltip`, clicks and wheel
-// steps are re-emitted. `blink` flashes it like waybar's critical states.
+// One glyph button, optionally with a small value under it (`label`). Hover
+// lights a pill behind it and shows `tooltip`; clicks and wheel steps are
+// re-emitted. `blink` flashes it like waybar's critical states.
 Item {
 	id: root
 
 	property string icon
+	property string label
 	property color color: Theme.accent
 	property string tooltip
-	property int size: 15
+	property int size: 16
 	property bool blink: false
 
 	signal clicked(int button)
 	signal scrolled(int steps)
 
 	implicitWidth: 44
-	implicitHeight: label.implicitHeight + 10
+	implicitHeight: column.implicitHeight + 12
 
 	Rectangle {
-		id: flash
+		id: pill
 		anchors.centerIn: parent
-		width: 30
-		height: parent.height - 2
-		radius: 8
-		color: Theme.error
-		opacity: 0
+		width: 36
+		height: parent.height - 4
+		radius: 10
+		color: flash.opacity > 0 ? Theme.error : Theme.fg
+		opacity: flash.opacity > 0 ? flash.opacity : mouse.containsMouse ? 0.1 : 0
 
-		SequentialAnimation on opacity {
-			running: root.blink
-			loops: Animation.Infinite
-			onRunningChanged: if (!running) flash.opacity = 0
-			NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutQuad }
-			NumberAnimation { to: 0; duration: 500; easing.type: Easing.InOutQuad }
+		Behavior on opacity {
+			enabled: flash.opacity === 0
+			NumberAnimation { duration: 150 }
 		}
 	}
 
-	Text {
-		id: label
-		anchors.centerIn: parent
-		text: root.icon
-		font.family: Theme.font
-		font.pixelSize: root.size
-		color: flash.opacity > 0.5 ? Theme.bg : mouse.containsMouse ? Theme.fg : root.color
-		scale: mouse.pressed ? 0.85 : 1
+	// Drives the critical blink; `pill` follows its opacity.
+	QtObject {
+		id: flash
+		property real opacity: 0
 
-		Behavior on color { ColorAnimation { duration: 150 } }
+		property SequentialAnimation anim: SequentialAnimation {
+			running: root.blink
+			loops: Animation.Infinite
+			onRunningChanged: if (!running) flash.opacity = 0
+			NumberAnimation { target: flash; property: "opacity"; to: 1; duration: 500; easing.type: Easing.InOutQuad }
+			NumberAnimation { target: flash; property: "opacity"; to: 0; duration: 500; easing.type: Easing.InOutQuad }
+		}
+	}
+
+	Column {
+		id: column
+		anchors.centerIn: parent
+		spacing: 1
+		scale: mouse.pressed ? 0.88 : 1
+
 		Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
+
+		Text {
+			anchors.horizontalCenter: parent.horizontalCenter
+			text: root.icon
+			font.family: Theme.font
+			font.pixelSize: root.size
+			color: flash.opacity > 0.5 ? Theme.bg : mouse.containsMouse ? Theme.fg : root.color
+
+			Behavior on color { ColorAnimation { duration: 150 } }
+		}
+
+		Text {
+			anchors.horizontalCenter: parent.horizontalCenter
+			visible: root.label !== ""
+			text: root.label
+			font.family: Theme.font
+			font.pixelSize: 9
+			font.bold: true
+			color: flash.opacity > 0.5 ? Theme.bg : Qt.alpha(Theme.fg, 0.75)
+		}
 	}
 
 	MouseArea {

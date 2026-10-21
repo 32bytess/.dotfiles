@@ -28,6 +28,7 @@ Drawer {
 		icon: "\u{f035b}"
 		color: root.tint(root.level(root.cpu))
 		blink: root.level(root.cpu) === "critical"
+		label: Math.round(root.cpu) + "%"
 		tooltip: "CPU " + Math.round(root.cpu) + "%  ·  load " + root.load
 		onClicked: BarState.run("kitty -e btop")
 	}
@@ -36,6 +37,7 @@ Drawer {
 		icon: "\u{f061a}"
 		color: root.tint(root.level(root.mem))
 		blink: root.level(root.mem) === "critical"
+		label: Math.round(root.mem) + "%"
 		tooltip: root.memText
 	}
 
@@ -44,6 +46,7 @@ Drawer {
 		visible: icon !== ""
 		color: root.tint(root.temp.class ?? "normal")
 		blink: root.temp.class === "critical"
+		label: root.temp.percentage !== undefined ? root.temp.percentage + "°" : ""
 		tooltip: root.temp.tooltip ?? ""
 	}
 

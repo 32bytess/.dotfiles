@@ -12,7 +12,10 @@ elif [ -n "${SWAYSOCK:-}" ]; then
 fi
 
 pkill -SIGUSR2 waybar 2>/dev/null
-swaync-client --reload-css 2>/dev/null
+# Only when swaync is the running daemon (Sway): under Hyprland, Quickshell
+# owns notifications and watches the palette itself, and swaync-client would
+# block here waiting for a swaync that never answers.
+pgrep -x swaync >/dev/null && timeout 2 swaync-client --reload-css >/dev/null 2>&1
 pkill -SIGUSR1 kitty 2>/dev/null
 tmux source-file ~/.config/tmux/theme.conf 2>/dev/null
 pkill -SIGUSR1 nvim 2>/dev/null

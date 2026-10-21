@@ -120,7 +120,7 @@ hl.bind(
 )
 
 -- Notification center / wifi
-hl.bind(mod .. " + N", hl.dsp.exec_cmd("swaync-client -t"))
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("qs ipc call notifs toggle"))
 hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("wifi-manager --toggle"))
 -- NordVPN country picker (the on/off toggle lives in the notification center)
 hl.bind(mod .. " + ALT + V", hl.dsp.exec_cmd(home .. "/.local/bin/nordvpn-waybar pick"))

@@ -9,6 +9,7 @@ Column {
 	id: root
 
 	required property QsWindow window
+	readonly property alias count: items.count
 
 	width: 44
 	topPadding: 4
@@ -16,6 +17,7 @@ Column {
 	spacing: 8
 
 	Repeater {
+		id: items
 		model: SystemTray.items.values
 
 		Item {

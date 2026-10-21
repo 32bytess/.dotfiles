@@ -11,7 +11,7 @@ Column {
 		.filter(w => w.id > 0 && w.monitor !== null && w.monitor.name === monitor.name)
 		.sort((a, b) => a.id - b.id)
 
-	spacing: 5
+	spacing: 6
 
 	Repeater {
 		model: root.workspaces
@@ -23,9 +23,9 @@ Column {
 				&& root.monitor.activeWorkspace.id === modelData.id
 
 			anchors.horizontalCenter: parent.horizontalCenter
-			width: 4
-			height: active ? 16 : 4
-			radius: 2
+			width: 8
+			height: active ? 24 : 8
+			radius: 4
 			color: modelData.urgent ? Theme.error : active ? Theme.accent : Theme.muted
 
 			Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutBack } }

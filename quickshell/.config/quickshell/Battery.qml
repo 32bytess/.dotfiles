@@ -26,6 +26,7 @@ BarIcon {
 		: level <= 0.15 ? Theme.error
 		: level <= 0.30 ? Theme.warning
 		: Theme.accent
+	label: Math.round(level * 100) + "%"
 	blink: !charging && !plugged && level <= 0.15
 	tooltip: dev === null ? ""
 		: Math.round(level * 100) + "%"

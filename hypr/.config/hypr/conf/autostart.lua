@@ -52,7 +52,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("sh -c 'command -v qs >/dev/null && exec qs || exec \"$HOME/.local/bin/waybar\"'")
 	hl.exec_cmd("sh -c '" .. try_exec(POLKIT_AGENT) .. "'")
 	hl.exec_cmd("kwalletd6")
-	hl.exec_cmd("swaync")
+	-- Quickshell is also the notification daemon; swaync only without it.
+	hl.exec_cmd("sh -c 'command -v qs >/dev/null || exec swaync'")
 	-- Daemon behind `wifi-manager --toggle` (keybind) and the waybar network
 	-- click; without it running, both signal nothing.
 	hl.exec_cmd("wifi-manager")
