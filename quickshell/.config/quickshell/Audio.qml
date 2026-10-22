@@ -39,7 +39,7 @@ Drawer {
 	}
 
 	Item {
-		width: 44
+		width: Theme.barWidth
 		height: 96
 
 		Rectangle {

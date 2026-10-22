@@ -7,7 +7,7 @@ Item {
 
 	readonly property string tooltip: Qt.formatDateTime(clock.date, "dddd d MMMM yyyy")
 
-	implicitWidth: 44
+	implicitWidth: Theme.barWidth
 	implicitHeight: column.implicitHeight + 10
 
 	SystemClock {
@@ -17,7 +17,7 @@ Item {
 
 	Rectangle {
 		anchors.centerIn: parent
-		width: 36
+		width: Theme.pillWidth
 		height: parent.height - 4
 		radius: 10
 		color: Theme.fg

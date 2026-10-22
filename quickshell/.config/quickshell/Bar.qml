@@ -29,7 +29,7 @@ PanelWindow {
 	readonly property int edgeGap: 4
 	readonly property int openGap: 8
 	readonly property int stripWidth: 14
-	readonly property int openWidth: 56
+	readonly property int openWidth: Theme.barWidth
 
 	screen: modelData
 	anchors {
@@ -113,12 +113,12 @@ PanelWindow {
 				opacity: Math.max(0, (bar.progress - 0.35) / 0.65)
 				visible: opacity > 0
 
-				// Groups are 44px cards centered in the 56px bar.
+				// Groups share the bar's background; only spacing separates them.
 				Column {
 					anchors.top: parent.top
 					anchors.topMargin: 6
 					anchors.horizontalCenter: parent.horizontalCenter
-					spacing: 6
+					spacing: 10
 
 					Group {
 						BarIcon {
@@ -143,7 +143,7 @@ PanelWindow {
 					anchors.bottom: parent.bottom
 					anchors.bottomMargin: 6
 					anchors.horizontalCenter: parent.horizontalCenter
-					spacing: 6
+					spacing: 10
 
 					Group {
 						SystemStats {}

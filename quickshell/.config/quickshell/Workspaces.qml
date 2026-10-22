@@ -18,14 +18,14 @@ Item {
 	// Anything not listed falls back to the workspace name.
 	readonly property var icons: ({ "1": ">_" })
 
-	implicitWidth: 44
+	implicitWidth: Theme.barWidth
 	implicitHeight: column.implicitHeight + 8
 
 	Rectangle {
 		id: highlight
 		anchors.horizontalCenter: parent.horizontalCenter
 		y: column.y + (root.activeItem !== null ? root.activeItem.y : 0)
-		width: 34
+		width: Theme.pillWidth
 		height: root.activeItem !== null ? root.activeItem.height : 0
 		radius: 10
 		color: Theme.accent
@@ -53,13 +53,13 @@ Item {
 				readonly property bool active: index === root.activeIndex
 
 				width: parent.width
-				height: active ? 44 : 30
+				height: active ? 40 : 28
 
 				Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
 				Rectangle {
 					anchors.centerIn: parent
-					width: 34
+					width: Theme.pillWidth
 					height: parent.height
 					radius: 10
 					color: button.modelData.urgent ? Theme.error : Theme.fg

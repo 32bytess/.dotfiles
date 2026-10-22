@@ -22,6 +22,10 @@ Singleton {
 
 	readonly property string font: "JetBrainsMono Nerd Font"
 
+	// Open bar width (waybar's was 36px) and the hover pill inside it.
+	readonly property int barWidth: 36
+	readonly property int pillWidth: 30
+
 	Behavior on bg { ColorAnimation { duration: 400 } }
 	Behavior on fg { ColorAnimation { duration: 400 } }
 	Behavior on surface { ColorAnimation { duration: 400 } }

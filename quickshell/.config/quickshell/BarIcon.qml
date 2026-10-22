@@ -16,13 +16,13 @@ Item {
 	signal clicked(int button)
 	signal scrolled(int steps)
 
-	implicitWidth: 44
+	implicitWidth: Theme.barWidth
 	implicitHeight: column.implicitHeight + 12
 
 	Rectangle {
 		id: pill
 		anchors.centerIn: parent
-		width: 36
+		width: Theme.pillWidth
 		height: parent.height - 4
 		radius: 10
 		color: flash.opacity > 0 ? Theme.error : Theme.fg

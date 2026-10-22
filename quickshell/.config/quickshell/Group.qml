@@ -1,17 +1,9 @@
 import QtQuick
 
-// A rounded card that groups related bar modules.
-Rectangle {
-	default property alias content: column.data
-
-	implicitWidth: 44
-	implicitHeight: column.implicitHeight + 8
-	radius: 12
-	color: Qt.alpha(Theme.surface, 0.55)
-
-	Column {
-		id: column
-		y: 4
-		width: parent.width
-	}
+// Related bar modules kept together; groups are separated by spacing only,
+// the bar draws the one background.
+Column {
+	width: Theme.barWidth
+	topPadding: 2
+	bottomPadding: 2
 }

@@ -10,7 +10,7 @@ Item {
 
 	readonly property bool open: hover.hovered
 
-	implicitWidth: 44
+	implicitWidth: Theme.barWidth
 	implicitHeight: clipper.height + leaderSlot.height
 
 	HoverHandler {

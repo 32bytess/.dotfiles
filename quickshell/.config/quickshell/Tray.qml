@@ -11,7 +11,7 @@ Column {
 	required property QsWindow window
 	readonly property alias count: items.count
 
-	width: 44
+	width: Theme.barWidth
 	topPadding: 4
 	bottomPadding: 4
 	spacing: 8
@@ -26,7 +26,7 @@ Column {
 			required property SystemTrayItem modelData
 			readonly property string tooltip: modelData.tooltipTitle || modelData.title
 
-			width: 44
+			width: Theme.barWidth
 			height: 18
 
 			IconImage {
