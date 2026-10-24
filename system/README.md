@@ -46,6 +46,7 @@ disappear from logind before exec'ing `/usr/bin/start-hyprland`.
 | `bin/hyprland-session` | `/usr/local/bin/` | Wrapper; must be outside `$HOME` because the `.desktop` `Exec` cannot expand `$HOME` (see below) |
 | `wayland-sessions/hyprland.desktop` | `/usr/local/share/wayland-sessions/` | Shadows the packaged entry; `SessionDir` searches `/usr/local` first |
 | `sysctl.d/99-zram-swap.conf` | `/etc/sysctl.d/` | zram swap tuning; overrides tuned's swappiness |
+| `modprobe.d/btusb.conf` | `/etc/modprobe.d/` | Disables Bluetooth USB autosuspend |
 
 The `Exec=` line has to be one whitespace-free token. SDDM passes it to
 `/etc/sddm/wayland-session`, which ends in an unquoted `exec $@`: any quoting is
@@ -81,3 +82,32 @@ no OOM kill in the journal. Two things combined:
 
 Check: `sysctl vm.swappiness` prints 180 (also after `systemctl restart tuned`),
 and `oomctl` lists the monitored cgroups.
+
+## What this fixes: Bluetooth earbuds dropping and reconnecting
+
+```sh
+sudo install -Dm644 system/modprobe.d/btusb.conf /etc/modprobe.d/btusb.conf
+echo on | sudo tee /sys/bus/usb/devices/3-3/power/control  # apply now, no reboot
+```
+
+Uninstall: remove `/etc/modprobe.d/btusb.conf` and reboot.
+
+Earbuds disconnected and came back about 15s later, over and over. The earbuds
+were fine: the laptop's MediaTek MT7922 Bluetooth firmware (USB `0489:e0e4`,
+same card as the `mt7921e` Wi-Fi) crashed, and the kernel reset the device:
+
+```
+Bluetooth: hci0: Mediatek coredump end
+usb 3-3: reset high-speed USB device number 2 using xhci_hcd
+Bluetooth: hci1: HW/SW Version: 0x008a008a, ...
+```
+
+The adapter comes back under a new name (hci0, then hci1, then hci2), so
+bluetoothd and PipeWire tear down every connection. USB autosuspend is the
+usual trigger for these hangs, and `modprobe.d/btusb.conf` turns it off.
+
+If it still happens: put Wi-Fi on 5 GHz, since it shares the radio with
+Bluetooth, and try another `linux-firmware` build.
+
+Check: `cat /sys/module/btusb/parameters/enable_autosuspend` prints `N` after a
+reboot, and `journalctl -k -b | grep -c 'Mediatek coredump'` stays at 0.

@@ -26,6 +26,9 @@ export PATH="$GOPATH/bin:$PATH"
 export GOROOT=$HOME/.local/opt/go-v1.26.0
 export PATH=$GOROOT/bin:$PATH
 
+# .NET global tools (dotnet tool install -g ...)
+export PATH="$PATH:$HOME/.dotnet/tools"
+
 # aliases
 alias vim='nvim'
 alias open='xdg-open'
