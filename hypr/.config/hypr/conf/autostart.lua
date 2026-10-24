@@ -58,16 +58,10 @@ hl.on("hyprland.start", function()
 	-- click; without it running, both signal nothing.
 	hl.exec_cmd("wifi-manager")
 
-	-- Lock after 10 min idle, blank the displays after 15, and always lock
-	-- before suspend. DPMS goes through the Lua dispatcher: legacy
-	-- `hyprctl dispatch dpms off` is a syntax error under the Lua config.
-	hl.exec_cmd(
-		"swayidle -w "
-			.. "timeout 600 'swaylock -f' "
-			.. [[timeout 900 "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'" ]]
-			.. [[resume "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'" ]]
-			.. "before-sleep 'swaylock -f'"
-	)
+	-- swayidle in the saved idle mode (normal: lock at 10 min, displays off at
+	-- 15; nolock: displays off only; awake: never idle). Every mode locks
+	-- before suspend. Switched from the control center's Idle tile.
+	hl.exec_cmd(os.getenv("HOME") .. "/.local/bin/idle-mode --restore")
 
 	-- Tray apps register as StatusNotifierItems with the StatusNotifierWatcher,
 	-- which the bar itself owns. Launching them before the bar has claimed the

@@ -27,6 +27,7 @@ PanelWindow {
 
 	property var toggles: ({ bt: false, wifi: false, vpn: false, plane: false })
 	property real brightness: -1
+	property string idleMode: "normal"
 
 	screen: Notifs.screen
 	visible: shown > 0
@@ -58,6 +59,7 @@ PanelWindow {
 		function onCenterOpenChanged() {
 			if (Notifs.centerOpen) {
 				togglePoll.refresh();
+				idlePoll.refresh();
 				backlight.refresh();
 			}
 		}
@@ -66,7 +68,10 @@ PanelWindow {
 	Timer {
 		id: refreshLater
 		interval: 700
-		onTriggered: togglePoll.refresh()
+		onTriggered: {
+			togglePoll.refresh();
+			idlePoll.refresh();
+		}
 	}
 
 	Poll {
@@ -79,6 +84,13 @@ PanelWindow {
 			const l = output.split("\n").map(s => s.trim() === "true");
 			root.toggles = { bt: l[0], wifi: l[1], vpn: l[2], plane: !l[0] && !l[1] };
 		}
+	}
+
+	// idle-mode owns swayidle: normal / nolock / awake.
+	Poll {
+		id: idlePoll
+		command: ["sh", "-c", "$HOME/.local/bin/idle-mode"]
+		onOutputChanged: root.idleMode = output || "normal"
 	}
 
 	Poll {
@@ -170,7 +182,7 @@ PanelWindow {
 
 			GridLayout {
 				Layout.fillWidth: true
-				columns: 5
+				columns: 6
 				columnSpacing: 8
 
 				Repeater {
@@ -184,6 +196,10 @@ PanelWindow {
 						{ icon: "\u{f001d}", label: "Plane", on: root.toggles.plane,
 							cmd: "bluetoothctl show | grep -q 'Powered: yes' && bluetoothctl power off; nmcli radio wifi | grep -q enabled && nmcli radio wifi off" },
 						{ icon: "\u{f009b}", label: "DND", on: Notifs.dnd, cmd: "" },
+						{ icon: { normal: "\u{f033e}", nolock: "\u{f033f}", awake: "\u{f0176}" }[root.idleMode],
+							label: { normal: "Idle", nolock: "No lock", awake: "Awake" }[root.idleMode],
+							on: root.idleMode !== "normal",
+							cmd: "$HOME/.local/bin/idle-mode cycle" },
 					]
 
 					Rectangle {

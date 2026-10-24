@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Owns swayidle under Hyprland and switches it between idle modes:
+#   normal  lock after 10 min, screens off after 15
+#   nolock  screens off after 15 min, never lock
+#   awake   never idle
+# Every mode still locks before suspend. The mode is saved, so a new session
+# comes back in the same one.
+#
+#   idle-mode              print the current mode
+#   idle-mode set <mode>   switch to <mode>
+#   idle-mode cycle        normal -> nolock -> awake -> normal
+#   idle-mode --restore    start swayidle in the saved mode (autostart)
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/idle-mode"
+
+current() {
+	local m
+	m=$(cat "$state" 2>/dev/null)
+	case "$m" in
+	normal | nolock | awake) echo "$m" ;;
+	*) echo normal ;;
+	esac
+}
+
+# DPMS goes through the Lua dispatcher: legacy `hyprctl dispatch dpms off` is
+# a syntax error under the Lua config.
+start() {
+	local off=(timeout 900 "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
+		resume "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'")
+	local args
+	case "$1" in
+	normal) args=(timeout 600 'swaylock -f' "${off[@]}") ;;
+	nolock) args=("${off[@]}") ;;
+	awake) args=() ;;
+	esac
+
+	pkill -x swayidle
+	# setsid: outlive the shell that ran us (Quickshell's execDetached).
+	setsid -f swayidle -w "${args[@]}" before-sleep 'swaylock -f' >/dev/null 2>&1
+}
+
+set_mode() {
+	case "$1" in
+	normal | nolock | awake) ;;
+	*)
+		echo "idle-mode: unknown mode '$1' (normal, nolock, awake)" >&2
+		exit 1
+		;;
+	esac
+	mkdir -p "$(dirname "$state")"
+	echo "$1" >"$state"
+	start "$1"
+}
+
+case "${1:-get}" in
+get) current ;;
+set) set_mode "${2:-}" ;;
+cycle)
+	case "$(current)" in
+	normal) set_mode nolock ;;
+	nolock) set_mode awake ;;
+	*) set_mode normal ;;
+	esac
+	;;
+--restore) start "$(current)" ;;
+*)
+	echo "usage: idle-mode [get | set <normal|nolock|awake> | cycle | --restore]" >&2
+	exit 1
+	;;
+esac
