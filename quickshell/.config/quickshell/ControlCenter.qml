@@ -28,6 +28,7 @@ PanelWindow {
 	property var toggles: ({ bt: false, wifi: false, vpn: false, plane: false })
 	property real brightness: -1
 	property string idleMode: "normal"
+	property string idleBlank: "15"
 
 	screen: Notifs.screen
 	visible: shown > 0
@@ -86,11 +87,15 @@ PanelWindow {
 		}
 	}
 
-	// idle-mode owns swayidle: normal / nolock / awake.
+	// idle-mode owns swayidle: prints "<normal|nolock|awake> <minutes|never>".
 	Poll {
 		id: idlePoll
 		command: ["sh", "-c", "$HOME/.local/bin/idle-mode"]
-		onOutputChanged: root.idleMode = output || "normal"
+		onOutputChanged: {
+			const f = output.split(" ");
+			root.idleMode = f[0] || "normal";
+			root.idleBlank = f[1] || "15";
+		}
 	}
 
 	Poll {
@@ -243,6 +248,63 @@ PanelWindow {
 									Notifs.dnd = !Notifs.dnd;
 								else
 									root.sh(modelData.cmd);
+							}
+						}
+					}
+				}
+			}
+
+			// How long until the screens go black; awake never idles, so hidden there.
+			RowLayout {
+				Layout.fillWidth: true
+				visible: root.idleMode !== "awake"
+				spacing: 6
+
+				Text {
+					text: "\u{f0379}"
+					font.family: Theme.font
+					font.pixelSize: 16
+					color: Theme.muted
+				}
+
+				Repeater {
+					model: [
+						{ label: "5m", value: "5" },
+						{ label: "10m", value: "10" },
+						{ label: "15m", value: "15" },
+						{ label: "30m", value: "30" },
+						{ label: "1h", value: "60" },
+						{ label: "Never", value: "never" },
+					]
+
+					Rectangle {
+						required property var modelData
+						readonly property bool on: root.idleBlank === modelData.value
+
+						Layout.fillWidth: true
+						implicitHeight: blankLabel.implicitHeight + 10
+						radius: 8
+						color: on ? Theme.accent : blankArea.containsMouse ? Qt.tint(Theme.surface, Qt.alpha(Theme.fg, 0.08)) : Theme.surface
+
+						Behavior on color { ColorAnimation { duration: 150 } }
+
+						Text {
+							id: blankLabel
+							anchors.centerIn: parent
+							text: modelData.label
+							font.family: Theme.font
+							font.pixelSize: 11
+							color: parent.on ? Theme.bg : Theme.fg
+						}
+
+						MouseArea {
+							id: blankArea
+							anchors.fill: parent
+							hoverEnabled: true
+							cursorShape: Qt.PointingHandCursor
+							onClicked: {
+								root.idleBlank = modelData.value;
+								root.sh("$HOME/.local/bin/idle-mode blank " + modelData.value);
 							}
 						}
 					}

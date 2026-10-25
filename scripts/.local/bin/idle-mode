@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # Owns swayidle under Hyprland and switches it between idle modes:
-#   normal  lock after 10 min, screens off after 15
-#   nolock  screens off after 15 min, never lock
+#   normal  lock after 10 min, screens off after the blank time
+#   nolock  screens off after the blank time, never lock
 #   awake   never idle
-# Every mode still locks before suspend. The mode is saved, so a new session
-# comes back in the same one.
+# The blank time is minutes (default 15) or `never`. Every mode still locks
+# before suspend. Mode and blank time are saved, so a new session comes back
+# with the same ones.
 #
-#   idle-mode              print the current mode
+#   idle-mode              print the current mode and blank time ("normal 15")
 #   idle-mode set <mode>   switch to <mode>
 #   idle-mode cycle        normal -> nolock -> awake -> normal
+#   idle-mode blank <min|never>  set the blank time
 #   idle-mode --restore    start swayidle in the saved mode (autostart)
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/idle-mode"
+blank_state="${XDG_STATE_HOME:-$HOME/.local/state}/idle-blank"
 
 current() {
 	local m
@@ -22,10 +25,23 @@ current() {
 	esac
 }
 
+blank() {
+	local b
+	b=$(cat "$blank_state" 2>/dev/null)
+	if [[ "$b" == never || "$b" =~ ^[1-9][0-9]*$ ]]; then
+		echo "$b"
+	else
+		echo 15
+	fi
+}
+
 # DPMS goes through the Lua dispatcher: legacy `hyprctl dispatch dpms off` is
 # a syntax error under the Lua config.
 start() {
-	local off=(timeout 900 "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
+	local off=()
+	local b
+	b=$(blank)
+	[ "$b" != never ] && off=(timeout $((b * 60)) "hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })'"
 		resume "hyprctl dispatch 'hl.dsp.dpms({ action = \"on\" })'")
 	local args
 	case "$1" in
@@ -53,7 +69,7 @@ set_mode() {
 }
 
 case "${1:-get}" in
-get) current ;;
+get) echo "$(current) $(blank)" ;;
 set) set_mode "${2:-}" ;;
 cycle)
 	case "$(current)" in
@@ -62,9 +78,18 @@ cycle)
 	*) set_mode normal ;;
 	esac
 	;;
+blank)
+	if [[ "${2:-}" != never && ! "${2:-}" =~ ^[1-9][0-9]*$ ]]; then
+		echo "idle-mode: blank time must be minutes or 'never'" >&2
+		exit 1
+	fi
+	mkdir -p "$(dirname "$blank_state")"
+	echo "$2" >"$blank_state"
+	start "$(current)"
+	;;
 --restore) start "$(current)" ;;
 *)
-	echo "usage: idle-mode [get | set <normal|nolock|awake> | cycle | --restore]" >&2
+	echo "usage: idle-mode [get | set <normal|nolock|awake> | cycle | blank <min|never> | --restore]" >&2
 	exit 1
 	;;
 esac
