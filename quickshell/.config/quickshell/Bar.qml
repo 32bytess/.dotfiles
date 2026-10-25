@@ -33,8 +33,6 @@ PanelWindow {
 		return t * t * (3 - 2 * t);
 	}
 
-	readonly property int edgeGap: 4
-	readonly property int openGap: 8
 	readonly property int stripWidth: 20
 	readonly property int openWidth: Theme.barWidth
 
@@ -44,11 +42,11 @@ PanelWindow {
 		top: true
 		bottom: true
 	}
-	implicitWidth: openGap + openWidth + 8
+	implicitWidth: openWidth
 	// Windows make room for the open bar too. The zone jumps to its final
 	// size and Hyprland animates the windows across; following `progress`
 	// would resize every window on every frame.
-	exclusiveZone: expanded ? openGap + openWidth : edgeGap + stripWidth
+	exclusiveZone: expanded ? openWidth : stripWidth
 	color: "transparent"
 
 	WlrLayershell.namespace: "qs-bar"
@@ -94,15 +92,20 @@ PanelWindow {
 		Rectangle {
 			id: island
 
-			x: bar.edgeGap + (bar.openGap - bar.edgeGap) * bar.progress
-			y: 8
 			width: bar.stripWidth + (bar.openWidth - bar.stripWidth) * bar.progress
-			height: parent.height - 16
-			radius: 7 + 9 * bar.progress
-			color: Qt.alpha(Theme.bg, 0.75 + 0.25 * bar.progress)
-			border.width: 1
-			border.color: Qt.alpha(Theme.accent, bar.progress)
+			height: parent.height
+			color: Theme.bg
 			clip: true
+
+			// Flush with the screen edge and full height, so only the inner
+			// side gets an outline.
+			Rectangle {
+				z: 1
+				anchors.right: parent.right
+				width: 1
+				height: parent.height
+				color: Qt.alpha(Theme.accent, bar.progress)
+			}
 
 			Strip {
 				width: bar.stripWidth
