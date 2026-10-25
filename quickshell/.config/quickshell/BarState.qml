@@ -13,6 +13,14 @@ Singleton {
 
 	property var pinned: []
 
+	// Workspace labels for the open bar and the strip; anything not listed
+	// falls back to the workspace name.
+	readonly property var workspaceIcons: ({ "1": ">_" })
+
+	function workspaceLabel(ws) {
+		return workspaceIcons[ws.name] ?? ws.name;
+	}
+
 	signal refreshRequested(string name)
 
 	function togglePinned(name) {

@@ -15,9 +15,6 @@ Item {
 		: workspaces.findIndex(w => w.id === monitor.activeWorkspace.id)
 	readonly property Item activeItem: activeIndex >= 0 && buttons.count > activeIndex ? buttons.itemAt(activeIndex) : null
 
-	// Anything not listed falls back to the workspace name.
-	readonly property var icons: ({ "1": ">_" })
-
 	implicitWidth: Theme.barWidth
 	implicitHeight: column.implicitHeight + 8
 
@@ -70,7 +67,7 @@ Item {
 
 				Text {
 					anchors.centerIn: parent
-					text: root.icons[button.modelData.name] ?? button.modelData.name
+					text: BarState.workspaceLabel(button.modelData)
 					font.family: Theme.font
 					font.pixelSize: button.active ? 14 : 12
 					font.bold: button.active

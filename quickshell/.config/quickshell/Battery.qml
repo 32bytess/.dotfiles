@@ -19,7 +19,8 @@ BarIcon {
 		return h + "h " + m + "min";
 	}
 
-	visible: dev !== null && dev.isLaptopBattery
+	present: dev !== null && dev.isLaptopBattery
+	visible: present
 	icon: charging ? "\u{f12a7}" : plugged ? "\u{f12a6}" : icons[Math.min(5, Math.floor(level * 6))]
 	color: charging ? Theme.info
 		: plugged ? Theme.fg

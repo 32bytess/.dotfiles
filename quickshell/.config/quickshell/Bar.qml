@@ -21,14 +21,21 @@ PanelWindow {
 	property real progress: expanded ? 1 : 0
 	Behavior on progress {
 		NumberAnimation {
-			duration: bar.expanded ? 280 : 220
-			easing.type: bar.expanded ? Easing.OutCubic : Easing.InOutCubic
+			duration: bar.expanded ? 420 : 320
+			easing.type: bar.expanded ? Easing.OutQuart : Easing.InOutCubic
 		}
+	}
+
+	// Eased 0..1 ramp of `progress` across [from, to], so the strip and the
+	// open bar crossfade instead of one popping out before the other appears.
+	function fade(from, to) {
+		const t = Math.max(0, Math.min(1, (progress - from) / (to - from)));
+		return t * t * (3 - 2 * t);
 	}
 
 	readonly property int edgeGap: 4
 	readonly property int openGap: 8
-	readonly property int stripWidth: 14
+	readonly property int stripWidth: 20
 	readonly property int openWidth: Theme.barWidth
 
 	screen: modelData
@@ -91,16 +98,19 @@ PanelWindow {
 			y: 8
 			width: bar.stripWidth + (bar.openWidth - bar.stripWidth) * bar.progress
 			height: parent.height - 16
-			radius: 5 + 11 * bar.progress
+			radius: 7 + 9 * bar.progress
 			color: Qt.alpha(Theme.bg, 0.75 + 0.25 * bar.progress)
 			border.width: 1
 			border.color: Qt.alpha(Theme.accent, bar.progress)
 			clip: true
 
-			WorkspaceDots {
-				anchors.centerIn: parent
+			Strip {
+				width: bar.stripWidth
+				height: parent.height
 				monitor: bar.monitor
-				opacity: Math.max(0, 1 - bar.progress * 2.5)
+				status: [connectivity.leader, audio.leader, battery, notifications]
+				x: 8 * bar.progress
+				opacity: 1 - bar.fade(0, 0.5)
 				visible: opacity > 0
 			}
 
@@ -109,8 +119,8 @@ PanelWindow {
 
 				width: bar.openWidth
 				height: parent.height
-				x: -10 * (1 - bar.progress)
-				opacity: Math.max(0, (bar.progress - 0.35) / 0.65)
+				x: -14 * (1 - bar.progress)
+				opacity: bar.fade(0.25, 1)
 				visible: opacity > 0
 
 				// Groups share the bar's background; only spacing separates them.
@@ -161,13 +171,13 @@ PanelWindow {
 
 					Group {
 						Language {}
-						Connectivity {}
-						Audio {}
-						Battery {}
+						Connectivity { id: connectivity }
+						Audio { id: audio }
+						Battery { id: battery }
 					}
 
 					Group {
-						Notifications {}
+						Notifications { id: notifications }
 
 						BarIcon {
 							icon: "\u{f0425}"

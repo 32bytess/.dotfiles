@@ -12,6 +12,9 @@ Item {
 	property string tooltip
 	property int size: 16
 	property bool blink: false
+	// Whether the module applies on this machine at all. `visible` can't say,
+	// since it also goes false whenever the open bar is hidden.
+	property bool present: true
 
 	signal clicked(int button)
 	signal scrolled(int steps)
