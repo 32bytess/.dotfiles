@@ -15,7 +15,9 @@ PanelWindow {
 	readonly property HyprlandMonitor monitor: Hyprland.monitorFor(modelData)
 	readonly property bool pinned: monitor !== null && BarState.pinned.indexOf(monitor.name) >= 0
 	property bool hoverHeld: false
-	readonly property bool expanded: pinned || hoverHeld
+	// An open tray menu holds the bar open: the pointer leaves it to reach the menu.
+	readonly property bool expanded: pinned || hoverHeld || trayMenu.visible
+	readonly property alias trayMenu: trayMenu
 
 	// 0 = strip, 1 = open bar. Everything visual is derived from this.
 	property real progress: expanded ? 1 : 0
@@ -200,7 +202,7 @@ PanelWindow {
 		readonly property Item target: Tip.target !== null && bar.owns(Tip.target) ? Tip.target : null
 		readonly property string text: target !== null ? target.tooltip : ""
 
-		visible: text !== "" && bar.expanded
+		visible: text !== "" && bar.expanded && !trayMenu.visible
 		anchor.window: bar
 		anchor.rect.x: island.x + island.width + 6
 		anchor.rect.y: target !== null
@@ -226,6 +228,17 @@ PanelWindow {
 				font.pixelSize: 13
 			}
 		}
+	}
+
+	TrayMenu {
+		id: trayMenu
+
+		anchor.window: bar
+		anchor.rect.x: island.x + island.width + 6
+		anchor.rect.y: anchorItem !== null
+			? Math.max(0, Math.min(bar.height - implicitHeight,
+				anchorItem.mapToItem(hotZone, 0, anchorItem.height / 2).y - implicitHeight / 2))
+			: 0
 	}
 
 	function owns(item) {

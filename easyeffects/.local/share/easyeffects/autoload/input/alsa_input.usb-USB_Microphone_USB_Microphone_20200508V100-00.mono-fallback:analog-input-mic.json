@@ -1,0 +1,6 @@
+{
+    "device": "alsa_input.usb-USB_Microphone_USB_Microphone_20200508V100-00.mono-fallback",
+    "device-description": "USB Microphone Mono",
+    "device-profile": "analog-input-mic",
+    "preset-name": "Streaming Voice"
+}

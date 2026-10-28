@@ -1,0 +1,150 @@
+{
+    "input": {
+        "blocklist": [],
+        "plugins_order": [
+            "filter#0",
+            "rnnoise#0",
+            "gate#0",
+            "compressor#0",
+            "equalizer#0",
+            "limiter#0"
+        ],
+        "filter#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "type": "High-pass",
+            "mode": "RLC (BT)",
+            "slope": "x2",
+            "equal-mode": "IIR",
+            "frequency": 80.0,
+            "quality": 0.0,
+            "balance": 0.0,
+            "width": 4.0
+        },
+        "rnnoise#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "enable-vad": true,
+            "vad-thres": 50.0,
+            "release": 20.0,
+            "wet": 0.0
+        },
+        "gate#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "attack": 5.0,
+            "release": 250.0,
+            "curve-threshold": -42.0,
+            "curve-zone": -6.0,
+            "hysteresis": true,
+            "hysteresis-threshold": -6.0,
+            "hysteresis-zone": -6.0,
+            "reduction": -15.0,
+            "makeup": 0.0,
+            "dry": -100.0,
+            "wet": 0.0
+        },
+        "compressor#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "mode": "Downward",
+            "attack": 10.0,
+            "release": 100.0,
+            "threshold": -20.0,
+            "ratio": 3.0,
+            "knee": -6.0,
+            "makeup": 6.0,
+            "dry": -100.0,
+            "wet": 0.0
+        },
+        "equalizer#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "mode": "IIR",
+            "num-bands": 3,
+            "split-channels": false,
+            "left": {
+                "band0": {
+                    "type": "Bell",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 280.0,
+                    "gain": -2.5,
+                    "q": 1.2,
+                    "mute": false,
+                    "solo": false
+                },
+                "band1": {
+                    "type": "Bell",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 3000.0,
+                    "gain": 1.5,
+                    "q": 1.0,
+                    "mute": false,
+                    "solo": false
+                },
+                "band2": {
+                    "type": "Hi-shelf",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 5000.0,
+                    "gain": 2.5,
+                    "q": 0.7,
+                    "mute": false,
+                    "solo": false
+                }
+            },
+            "right": {
+                "band0": {
+                    "type": "Bell",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 280.0,
+                    "gain": -2.5,
+                    "q": 1.2,
+                    "mute": false,
+                    "solo": false
+                },
+                "band1": {
+                    "type": "Bell",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 3000.0,
+                    "gain": 1.5,
+                    "q": 1.0,
+                    "mute": false,
+                    "solo": false
+                },
+                "band2": {
+                    "type": "Hi-shelf",
+                    "mode": "RLC (BT)",
+                    "slope": "x1",
+                    "frequency": 5000.0,
+                    "gain": 2.5,
+                    "q": 0.7,
+                    "mute": false,
+                    "solo": false
+                }
+            }
+        },
+        "limiter#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "mode": "Herm Thin",
+            "oversampling": "None",
+            "dithering": "None",
+            "threshold": -1.0,
+            "attack": 5.0,
+            "release": 50.0,
+            "lookahead": 5.0,
+            "gain-boost": false
+        }
+    }
+}

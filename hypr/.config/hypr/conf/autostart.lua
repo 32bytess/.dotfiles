@@ -57,6 +57,9 @@ hl.on("hyprland.start", function()
 	-- Daemon behind `wifi-manager --toggle` (keybind) and the waybar network
 	-- click; without it running, both signal nothing.
 	hl.exec_cmd("wifi-manager")
+	-- Mic processing (easyeffects/ package): creates the "Easy Effects Source"
+	-- that apps record from. Its XDG autostart entry never runs under Hyprland.
+	hl.exec_cmd("easyeffects --service-mode")
 
 	-- swayidle in the saved idle mode (normal: lock at 10 min, displays off at
 	-- 15; nolock: displays off only; awake: never idle). Every mode locks

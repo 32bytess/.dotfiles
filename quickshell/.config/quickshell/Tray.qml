@@ -50,8 +50,8 @@ Column {
 						item.secondaryActivate();
 					} else if (event.button === Qt.RightButton || item.onlyMenu) {
 						if (item.hasMenu) {
-							const p = entry.mapToItem(null, entry.width + 8, 0);
-							item.display(root.window, p.x, p.y);
+							Tip.hide(entry);
+							root.window.trayMenu.open(item, entry);
 						}
 					} else {
 						item.activate();
