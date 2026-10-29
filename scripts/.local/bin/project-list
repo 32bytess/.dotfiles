@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Print the project directories that herdr-sessionizer and tmux-sessionizer
+# offer, one per line, without duplicates.
+set -euo pipefail
+
+list_projects() {
+	printf '%s\n' "$HOME"
+
+	if [[ -d "$HOME/projects" ]]; then
+		find "$HOME/projects" -maxdepth 2 -type d \
+			-exec test -e '{}/.git' \; -print 2>/dev/null
+	fi
+
+	# projects/backend groups repos by language one level deeper
+	# (backend/dotnet/<project>, backend/golang/<project>).
+	if [[ -d "$HOME/projects/backend" ]]; then
+		find "$HOME/projects/backend" -mindepth 2 -maxdepth 2 -type d \
+			-exec test -e '{}/.git' \; -print 2>/dev/null
+	fi
+
+	# projects/work holds work projects that are not all git repos: list the
+	# directory itself and every project directly under it.
+	if [[ -d "$HOME/projects/work" ]]; then
+		printf '%s\n' "$HOME/projects/work"
+		find "$HOME/projects/work" -mindepth 1 -maxdepth 1 -type d \
+			! -name '.*' -print 2>/dev/null
+	fi
+
+	# Multi-channel repos (e.g. monorepos with channels/): each channels/<name> that has
+	# its own channel.json or CLAUDE.md opens as a project of its own.
+	if [[ -d "$HOME/projects" ]]; then
+		find "$HOME/projects" -mindepth 3 -maxdepth 4 -type d \
+			-path '*/channels/*' ! -name '.*' \
+			\( -exec test -e '{}/channel.json' \; -o \
+			-exec test -e '{}/CLAUDE.md' \; \) -print 2>/dev/null | sort
+	fi
+
+	local path
+	for path in \
+		"$HOME/dotfiles" \
+		"$HOME/.config/nvim" \
+		"$HOME/obsidian/main"; do
+		if [[ -d "$path" ]]; then printf '%s\n' "$path"; fi
+	done
+}
+
+list_projects | awk '!seen[$0]++'

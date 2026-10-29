@@ -14,6 +14,10 @@ plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
 
 source $ZSH/oh-my-zsh.sh
 
+# Idle shells title the tmux window with the folder name (see tmux.conf);
+# set after oh-my-zsh, whose termsupport overwrites it.
+ZSH_THEME_TERM_TAB_TITLE_IDLE="%1~"
+
 # PATH
 export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/.cargo/bin:$PATH"

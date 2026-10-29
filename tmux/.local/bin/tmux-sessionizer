@@ -1,35 +1,102 @@
 #!/usr/bin/env bash
+# Open a project as a tmux session, named and reused the same way
+# herdr-sessionizer names and reuses herdr workspaces.
+set -euo pipefail
 
-if [[ $# -eq 1 ]]; then
+project_list=$HOME/.local/bin/project-list
+
+case $# in
+0)
+	selected=$("$project_list" | fzf) || exit 0
+	;;
+1)
 	selected=$1
-else
-	selected=$({
-		echo ~/
-		find ~/projects -mindepth 1 -maxdepth 2 -type d 2>/dev/null
-		echo ~/dotfiles
-		echo ~/.config/nvim
-		echo ~/obsidian/main
-	} | fzf)
-fi
+	;;
+*)
+	printf 'usage: %s [directory]\n' "${0##*/}" >&2
+	exit 2
+	;;
+esac
 
-if [[ -z $selected ]]; then
+if [[ -z "${selected:-}" ]]; then
 	exit 0
 fi
 
-selected_name=$(basename "$selected" | tr . _)
-tmux_running=$(pgrep tmux)
+selected=$(realpath "$selected")
 
-if [[ -z $TMUX ]] && [[ -z $tmux_running ]]; then
-	tmux new-session -s $selected_name -c $selected
-	exit 0
-fi
-
-if ! tmux has-session -t=$selected_name 2>/dev/null; then
-	tmux new-session -ds $selected_name -c $selected
-fi
-
-if [[ -z $TMUX ]]; then
-	tmux attach-session -t $selected_name
+if [[ "$selected" == "$HOME" ]]; then
+	selected_name="~"
+elif git_root=$(git -C "$selected" rev-parse --show-toplevel 2>/dev/null) &&
+	[[ "$(realpath "$git_root")" == "$selected" ]]; then
+	selected_name=$(basename "$git_root")
 else
-	tmux switch-client -t $selected_name
+	selected_name=$(basename "$selected")
 fi
+# tmux reserves . and : in target names.
+selected_name=${selected_name//[.:]/_}
+
+go_to_session() {
+	if [[ -n "${TMUX:-}" ]]; then
+		tmux switch-client -t "=$1"
+	else
+		tmux attach-session -t "=$1"
+	fi
+}
+
+session_rows=()
+if tmux has-session 2>/dev/null; then
+	mapfile -t session_rows < <(
+		tmux list-panes -a -F '#{session_name}	#{pane_current_path}'
+	)
+fi
+
+# Projects nested inside the selected one (e.g. <repo>/channels/*) own their
+# own sessions, so a pane inside one of them does not count as the parent.
+nested_projects=()
+if [[ "$selected" != "$HOME" ]]; then
+	mapfile -t nested_projects < <(
+		"$project_list" | while IFS= read -r path; do
+			[[ "$path" == "$selected/"* ]] && printf '%s\n' "$path"
+		done
+	)
+fi
+
+in_nested_project() {
+	local path
+	for path in "${nested_projects[@]}"; do
+		[[ "$1" == "$path" || "$1" == "$path/"* ]] && return 0
+	done
+	return 1
+}
+
+for row in "${session_rows[@]}"; do
+	IFS=$'\t' read -r session_name pane_cwd <<<"$row"
+	[[ -n "$pane_cwd" ]] || continue
+	pane_cwd=$(realpath -m "$pane_cwd")
+
+	if [[ "$pane_cwd" == "$selected" ]] ||
+		[[ "$selected" != "$HOME" && "$pane_cwd" == "$selected/"* ]] &&
+		! in_nested_project "$pane_cwd"; then
+		go_to_session "$session_name"
+		exit 0
+	fi
+done
+
+label_in_use() {
+	tmux has-session -t "=$1" 2>/dev/null
+}
+
+if label_in_use "$selected_name"; then
+	parent_name=$(basename "$(dirname "$selected")")
+	selected_name="${parent_name//[.:]/_}_${selected_name}"
+fi
+
+base_name=$selected_name
+suffix=2
+while label_in_use "$selected_name"; do
+	selected_name="${base_name}_${suffix}"
+	((suffix += 1))
+done
+
+tmux new-session -ds "$selected_name" -c "$selected"
+go_to_session "$selected_name"

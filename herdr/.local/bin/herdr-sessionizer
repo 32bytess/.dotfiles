@@ -1,43 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-list_projects() {
-	printf '%s\n' "$HOME"
-
-	if [[ -d "$HOME/projects" ]]; then
-		find "$HOME/projects" -maxdepth 2 -type d \
-			-exec test -e '{}/.git' \; -print 2>/dev/null
-	fi
-
-	# projects/work holds work projects that are not all git repos: list the
-	# directory itself and every project directly under it.
-	if [[ -d "$HOME/projects/work" ]]; then
-		printf '%s\n' "$HOME/projects/work"
-		find "$HOME/projects/work" -mindepth 1 -maxdepth 1 -type d \
-			! -name '.*' -print 2>/dev/null
-	fi
-
-	# Multi-channel repos (e.g. monorepos): each channels/<name> that has
-	# its own channel.json or CLAUDE.md opens as a project of its own.
-	if [[ -d "$HOME/projects" ]]; then
-		find "$HOME/projects" -mindepth 3 -maxdepth 4 -type d \
-			-path '*/channels/*' ! -name '.*' \
-			\( -exec test -e '{}/channel.json' \; -o \
-			-exec test -e '{}/CLAUDE.md' \; \) -print 2>/dev/null | sort
-	fi
-
-	local path
-	for path in \
-		"$HOME/dotfiles" \
-		"$HOME/.config/nvim" \
-		"$HOME/obsidian/main"; do
-		[[ -d "$path" ]] && printf '%s\n' "$path"
-	done
-}
+project_list=$HOME/.local/bin/project-list
 
 case $# in
 0)
-	selected=$(list_projects | awk '!seen[$0]++' | fzf) || exit 0
+	selected=$("$project_list" | fzf) || exit 0
 	;;
 1)
 	selected=$1
@@ -84,7 +52,7 @@ mapfile -t workspace_rows < <(
 nested_projects=()
 if [[ "$selected" != "$HOME" ]]; then
 	mapfile -t nested_projects < <(
-		list_projects | while IFS= read -r path; do
+		"$project_list" | while IFS= read -r path; do
 			[[ "$path" == "$selected/"* ]] && printf '%s\n' "$path"
 		done
 	)

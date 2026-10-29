@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Switch to the Nth tmux session in creation order, like herdr's
+# Ctrl+1..9 workspace switch.
+set -euo pipefail
+
+if [[ $# -ne 1 || ! "$1" =~ ^[1-9][0-9]*$ ]]; then
+	printf 'usage: %s <session-number>\n' "${0##*/}" >&2
+	exit 2
+fi
+
+target=$(
+	tmux list-sessions -F '#{session_created}	#{session_name}' |
+		sort -n | cut -f2- | sed -n "${1}p"
+)
+
+if [[ -n "$target" ]]; then
+	tmux switch-client -t "=$target"
+fi
