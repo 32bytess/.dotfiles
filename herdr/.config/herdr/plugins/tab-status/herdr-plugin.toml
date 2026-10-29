@@ -1,0 +1,14 @@
+# Keeps each tab labelled with its focused pane's command and path (see
+# ~/.local/bin/herdr-tab-status). zsh updates the label on cd and on each
+# command; this hook covers moving focus between panes and tabs. Linked into
+# herdr by install.sh (herdr plugin link ~/.config/herdr/plugins/tab-status).
+id = "tab-status"
+name = "Tab status"
+description = "Label tabs with the focused pane's command and path, like the tmux status line"
+version = "0.1.0"
+min_herdr_version = "0.7.5"
+platforms = ["linux"]
+
+[[events]]
+on = "pane.focused"
+command = ["sh", "-c", "exec \"$HOME/.local/bin/herdr-tab-status\""]

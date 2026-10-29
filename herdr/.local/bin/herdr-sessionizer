@@ -3,24 +3,111 @@ set -euo pipefail
 
 project_list=$HOME/.local/bin/project-list
 
-case $# in
-0)
-	selected=$("$project_list" | fzf) || exit 0
-	;;
-1)
-	selected=$1
-	;;
-*)
+if [[ $# -gt 1 ]]; then
 	printf 'usage: %s [directory]\n' "${0##*/}" >&2
 	exit 2
-	;;
-esac
+fi
+
+workspace_json=$(herdr workspace list)
+if ! jq -e '(.result.workspaces // .workspaces) | type == "array"' \
+	<<<"$workspace_json" >/dev/null; then
+	printf 'error: unexpected response from herdr workspace list\n' >&2
+	exit 1
+fi
+
+mapfile -t projects < <("$project_list")
+
+# Every pane's working directory, as "<workspace id>\t<cwd>" rows.
+pane_rows=()
+while IFS= read -r candidate_id; do
+	pane_json=$(herdr pane list --workspace "$candidate_id") || continue
+	while IFS= read -r pane_cwd; do
+		[[ -n "$pane_cwd" ]] || continue
+		pane_rows+=("$candidate_id"$'\t'"$(realpath -m "$pane_cwd")")
+	done < <(
+		jq -r '
+			(.result.panes // .panes // [])[]
+			| (.foreground_cwd // .cwd // empty)
+		' <<<"$pane_json"
+	)
+done < <(
+	jq -r '(.result.workspaces // .workspaces // [])[] | (.workspace_id // .id)' \
+		<<<"$workspace_json"
+)
+
+# Print the id of the workspace that already has a pane in project $1.
+# Projects nested inside it (e.g. <repo>/channels/*) own their own
+# workspaces, so a pane inside one of them does not count as the parent.
+workspace_for() {
+	local selected=$1 row candidate_id pane_cwd path nested
+	for row in "${pane_rows[@]}"; do
+		IFS=$'\t' read -r candidate_id pane_cwd <<<"$row"
+		if [[ "$pane_cwd" == "$selected" ]]; then
+			printf '%s\n' "$candidate_id"
+			return 0
+		fi
+		[[ "$selected" != "$HOME" && "$pane_cwd" == "$selected/"* ]] || continue
+		nested=0
+		for path in "${projects[@]}"; do
+			if [[ "$path" == "$selected/"* ]] &&
+				[[ "$pane_cwd" == "$path" || "$pane_cwd" == "$path/"* ]]; then
+				nested=1
+				break
+			fi
+		done
+		if ((!nested)); then
+			printf '%s\n' "$candidate_id"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# fzf rows: "<marker>\t<path with ~>\t<path>", open projects first.
+pick_project() {
+	local path open=() closed=()
+	for path in "${projects[@]}"; do
+		if workspace_for "$path" >/dev/null; then
+			open+=($'\e[32m●\e[0m\t'"${path/#$HOME/\~}"$'\t'"$path")
+		else
+			closed+=(" "$'\t'"${path/#$HOME/\~}"$'\t'"$path")
+		fi
+	done
+
+	printf '%s\n' "${open[@]}" "${closed[@]}" | fzf \
+		--ansi --delimiter '\t' --with-nth 1,2 --accept-nth 3 \
+		--layout reverse --height 100% --info inline-right \
+		--border rounded --border-label ' herdr · open project ' \
+		--prompt 'project ❯ ' --pointer '▌' \
+		--header '● already open' \
+		--color 'border:4,label:4,prompt:4,pointer:5,hl:6,hl+:6,info:8,header:8,separator:8,scrollbar:8' \
+		--preview-window 'right,45%,border-left' \
+		--preview '
+			if git -C {3} rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+				git -C {3} -c color.status=always status -sb | head -20
+				echo
+				git -C {3} log --oneline --color=always -12
+			else
+				ls -A --color=always --group-directories-first {3}
+			fi'
+}
+
+if [[ $# -eq 1 ]]; then
+	selected=$1
+else
+	selected=$(pick_project) || exit 0
+fi
 
 if [[ -z "${selected:-}" ]]; then
 	exit 0
 fi
 
 selected=$(realpath "$selected")
+
+if workspace_id=$(workspace_for "$selected"); then
+	herdr workspace focus "$workspace_id" >/dev/null
+	exit 0
+fi
 
 if [[ "$selected" == "$HOME" ]]; then
 	selected_name="~"
@@ -31,68 +118,6 @@ else
 	selected_name=$(basename "$selected")
 fi
 selected_name=${selected_name//./_}
-
-workspace_json=$(herdr workspace list)
-if ! jq -e '(.result.workspaces // .workspaces) | type == "array"' \
-	<<<"$workspace_json" >/dev/null; then
-	printf 'error: unexpected response from herdr workspace list\n' >&2
-	exit 1
-fi
-
-mapfile -t workspace_rows < <(
-	jq -r '
-		(.result.workspaces // .workspaces // [])[]
-		| [(.workspace_id // .id), .label]
-		| @tsv
-	' <<<"$workspace_json"
-)
-
-# Projects nested inside the selected one (e.g. <repo>/channels/*) own their
-# own workspaces, so a pane inside one of them does not count as the parent.
-nested_projects=()
-if [[ "$selected" != "$HOME" ]]; then
-	mapfile -t nested_projects < <(
-		"$project_list" | while IFS= read -r path; do
-			[[ "$path" == "$selected/"* ]] && printf '%s\n' "$path"
-		done
-	)
-fi
-
-in_nested_project() {
-	local path
-	for path in "${nested_projects[@]}"; do
-		[[ "$1" == "$path" || "$1" == "$path/"* ]] && return 0
-	done
-	return 1
-}
-
-workspace_id=
-for row in "${workspace_rows[@]}"; do
-	IFS=$'\t' read -r candidate_id _ <<<"$row"
-	pane_json=$(herdr pane list --workspace "$candidate_id") || continue
-
-	while IFS= read -r pane_cwd; do
-		[[ -n "$pane_cwd" ]] || continue
-		pane_cwd=$(realpath -m "$pane_cwd")
-
-		if [[ "$pane_cwd" == "$selected" ]] ||
-			[[ "$selected" != "$HOME" && "$pane_cwd" == "$selected/"* ]] &&
-			! in_nested_project "$pane_cwd"; then
-			workspace_id=$candidate_id
-			break 2
-		fi
-	done < <(
-		jq -r '
-			(.result.panes // .panes // [])[]
-			| (.foreground_cwd // .cwd // empty)
-		' <<<"$pane_json"
-	)
-done
-
-if [[ -n "$workspace_id" ]]; then
-	herdr workspace focus "$workspace_id" >/dev/null
-	exit 0
-fi
 
 mapfile -t workspace_labels < <(
 	jq -r '(.result.workspaces // .workspaces // [])[].label' <<<"$workspace_json"

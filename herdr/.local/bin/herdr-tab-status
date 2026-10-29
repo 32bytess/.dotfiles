@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Label the focused pane's tab "<number> [command] <path>", so herdr's tab row
+# reads like the tmux status line. Called by zsh (precmd/preexec, with the pane
+# id and the command about to run) and by the tab-status plugin on pane.focused
+# (no arguments; the pane id comes from the event).
+#
+# Tabs renamed by hand are left alone: only labels that are a bare tab number
+# or start with "<number> " are treated as ours.
+set -euo pipefail
+
+herdr=$(command -v herdr || printf '%s' "$HOME/.local/bin/herdr")
+
+pane_id=${1:-}
+command_name=${2:-}
+if [[ -z "$pane_id" && -n "${HERDR_PLUGIN_EVENT_JSON:-}" ]]; then
+	pane_id=$(jq -r '.data.pane_id // empty' <<<"$HERDR_PLUGIN_EVENT_JSON")
+fi
+[[ -n "$pane_id" ]] || exit 0
+
+pane_json=$("$herdr" pane get "$pane_id") || exit 0
+IFS=$'\t' read -r focused tab_id workspace_id cwd < <(
+	jq -r '.result.pane | [.focused, .tab_id, .workspace_id,
+		(.foreground_cwd // .cwd // "")] | @tsv' <<<"$pane_json"
+)
+[[ "$focused" == "true" && -n "$cwd" ]] || exit 0
+
+IFS=$'\t' read -r number label < <(
+	"$herdr" tab list --workspace "$workspace_id" |
+		jq -r --arg tab_id "$tab_id" '
+			(.result.tabs // [])[] | select(.tab_id == $tab_id)
+			| [.number, .label] | @tsv
+		'
+)
+[[ -n "${number:-}" ]] || exit 0
+[[ "$label" =~ ^[0-9]+($|\ ) ]] || exit 0
+
+# Without a command from preexec (prompt redraw, plugin event), use the
+# pane's foreground process, unless that is just the shell.
+if [[ -z "$command_name" ]]; then
+	command_name=$(
+		"$herdr" pane process-info --pane "$pane_id" |
+			jq -r '.result.process_info.foreground_processes[0].name // empty'
+	) || command_name=
+fi
+case "${command_name##*/}" in
+"" | zsh | bash | sh | fish) command_name= ;;
+*) command_name=${command_name##*/} ;;
+esac
+
+path=${cwd/#$HOME/\~}
+# Keep long paths readable in a crowded tab row: …/<parent>/<dir>.
+if ((${#path} > 40)); then
+	path="…/$(basename "$(dirname "$cwd")")/$(basename "$cwd")"
+fi
+
+new_label="$number${command_name:+ $command_name} $path"
+if [[ "$new_label" != "$label" ]]; then
+	"$herdr" tab rename "$tab_id" "$new_label" >/dev/null
+fi

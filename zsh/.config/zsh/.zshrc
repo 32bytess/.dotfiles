@@ -46,6 +46,17 @@ bindkey -v
 bindkey -s ^f "tmux-sessionizer\n"
 export EDITOR="nvim"
 
+# herdr: label the tab with this pane's command and path (herdr-tab-status).
+if [[ -n "${HERDR_PANE_ID:-}" ]]; then
+	autoload -Uz add-zsh-hook
+	_herdr_tab_status_precmd() { herdr-tab-status "$HERDR_PANE_ID" &>/dev/null &! }
+	_herdr_tab_status_preexec() {
+		herdr-tab-status "$HERDR_PANE_ID" "${${(z)1}[1]}" &>/dev/null &!
+	}
+	add-zsh-hook precmd _herdr_tab_status_precmd
+	add-zsh-hook preexec _herdr_tab_status_preexec
+fi
+
 # To customize prompt, run `p10k configure` or edit ~/.config/zsh/.p10k.zsh.
 [[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh
 
