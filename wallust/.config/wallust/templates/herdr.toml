@@ -36,6 +36,8 @@ hide_tab_bar_when_single_tab = false
 prompt_new_tab_name = false
 show_agent_labels_on_pane_borders = true
 redraw_on_focus_gained = false
+# Panes touch, like tmux; the borders still separate them.
+pane_gaps = false
 
 [ui.sidebar.spaces]
 rows = [

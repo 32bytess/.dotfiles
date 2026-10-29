@@ -80,16 +80,7 @@ pick_project() {
 		--border rounded --border-label ' herdr · open project ' \
 		--prompt 'project ❯ ' --pointer '▌' \
 		--header '● already open' \
-		--color 'border:4,label:4,prompt:4,pointer:5,hl:6,hl+:6,info:8,header:8,separator:8,scrollbar:8' \
-		--preview-window 'right,45%,border-left' \
-		--preview '
-			if git -C {3} rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-				git -C {3} -c color.status=always status -sb | head -20
-				echo
-				git -C {3} log --oneline --color=always -12
-			else
-				ls -A --color=always --group-directories-first {3}
-			fi'
+		--color 'border:4,label:4,prompt:4,pointer:5,hl:6,hl+:6,info:8,header:8,separator:8,scrollbar:8'
 }
 
 if [[ $# -eq 1 ]]; then
