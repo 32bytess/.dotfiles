@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Cycle the active tab through tmux-like preset layouts (bound to prefix+Space):
+# even-horizontal -> even-vertical -> main-vertical -> main-horizontal -> tiled.
+#
+# herdr has no next-layout action, and layout.apply spawns fresh panes (it
+# kills whatever was running), so the layout is rebuilt with pane moves, which
+# keep each pane's process: every pane but the first is parked in a staging
+# tab, then moved back next to a target pane with the right split and ratio.
+# A pane can't be moved within its own tab, hence the staging tab; herdr
+# closes it once it is empty. Panes keep their reading order (top to bottom,
+# left to right), and the focused pane stays focused.
+#
+# Usage: herdr-layout [next|prev]
+set -euo pipefail
+
+herdr=$(command -v herdr || printf '%s' "$HOME/.local/bin/herdr")
+
+layouts=(even-horizontal even-vertical main-vertical main-horizontal tiled)
+step=1
+case ${1:-next} in
+next) ;;
+prev) step=-1 ;;
+*)
+	printf 'usage: %s [next|prev]\n' "${0##*/}" >&2
+	exit 2
+	;;
+esac
+
+workspace_id=${HERDR_ACTIVE_WORKSPACE_ID:-}
+tab_id=${HERDR_ACTIVE_TAB_ID:-}
+if [[ -z "$workspace_id" || -z "$tab_id" ]]; then
+	printf 'error: this command must run from an active Herdr tab\n' >&2
+	exit 1
+fi
+
+any_pane=$(
+	"$herdr" pane list --workspace "$workspace_id" |
+		jq -r --arg tab_id "$tab_id" \
+			'[.result.panes[] | select(.tab_id == $tab_id)][0].pane_id // empty'
+)
+[[ -n "$any_pane" ]] || exit 0
+
+layout_json=$("$herdr" pane layout --pane "$any_pane")
+focused=$(jq -r '.result.layout.focused_pane_id' <<<"$layout_json")
+mapfile -t panes < <(
+	jq -r '.result.layout.panes | sort_by(.rect.y, .rect.x)[].pane_id' <<<"$layout_json"
+)
+n=${#panes[@]}
+((n >= 2)) || exit 0
+
+# The last layout applied to this tab, so repeated presses walk the cycle.
+state_dir=${XDG_STATE_HOME:-$HOME/.local/state}/herdr-layout
+state_file=$state_dir/${tab_id//[^A-Za-z0-9_-]/_}
+mkdir -p "$state_dir"
+last=-1
+[[ -r "$state_file" ]] && last=$(<"$state_file")
+[[ "$last" =~ ^[0-9]+$ ]] || last=-1
+if ((last < 0 && step < 0)); then
+	index=$((${#layouts[@]} - 1))
+else
+	index=$(((last + step + ${#layouts[@]}) % ${#layouts[@]}))
+fi
+
+# Park every pane but the first in a staging tab.
+staging=
+for pane in "${panes[@]:1}"; do
+	if [[ -z "$staging" ]]; then
+		staging=$(
+			"$herdr" pane move "$pane" --new-tab --workspace "$workspace_id" --no-focus |
+				jq -r '.result.move_result.pane.tab_id'
+		)
+		staged=$pane
+	else
+		"$herdr" pane move "$pane" --tab "$staging" --split right \
+			--target-pane "$staged" --no-focus >/dev/null
+	fi
+done
+
+# place PANE TARGET right|down RATIO: put PANE beside TARGET, which keeps RATIO
+# of the space they share.
+place() {
+	"$herdr" pane move "$1" --tab "$tab_id" --target-pane "$2" --split "$3" \
+		--ratio "$4" --no-focus >/dev/null
+}
+
+# chain DIRECTION PANE...: lay the panes out in a row (right) or column (down)
+# of equal sizes, starting from the first, which is already in place.
+chain() {
+	local dir=$1
+	shift
+	local -a list=("$@")
+	local count=${#list[@]} i ratio
+	for ((i = 1; i < count; i++)); do
+		ratio=$(awk -v r=$((count - i + 1)) 'BEGIN { printf "%.4f", 1 / r }')
+		place "${list[i]}" "${list[i - 1]}" "$dir" "$ratio"
+	done
+}
+
+case ${layouts[index]} in
+even-horizontal) chain right "${panes[@]}" ;;
+even-vertical) chain down "${panes[@]}" ;;
+main-vertical)
+	place "${panes[1]}" "${panes[0]}" right 0.6
+	chain down "${panes[@]:1}"
+	;;
+main-horizontal)
+	place "${panes[1]}" "${panes[0]}" down 0.6
+	chain right "${panes[@]:1}"
+	;;
+tiled)
+	cols=$(awk -v n="$n" 'BEGIN { c = int(sqrt(n)); if (c * c < n) c++; print c }')
+	rows=$(((n + cols - 1) / cols))
+	# Stack the first pane of each row, then fill each row to the right.
+	leaders=()
+	for ((r = 0; r < rows; r++)); do
+		leaders+=("${panes[r * cols]}")
+	done
+	chain down "${leaders[@]}"
+	for ((r = 0; r < rows; r++)); do
+		chain right "${panes[@]:r*cols:cols}"
+	done
+	;;
+esac
+
+printf '%s\n' "$index" >"$state_file"
+
+sock=${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}
+jq -nc --arg pane_id "$focused" \
+	'{id: "layout:\(now)", method: "pane.focus", params: {pane_id: $pane_id}}' |
+	python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+s.connect(sys.argv[1])
+s.sendall(sys.stdin.buffer.read())
+s.recv(4096)
+' "$sock" 2>/dev/null || true

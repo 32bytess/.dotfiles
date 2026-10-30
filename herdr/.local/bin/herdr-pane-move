@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# Move the focused pane the way Hyprland's dwindle layout moves a window
+# (Super+Shift+h/j/k/l there, prefix+Shift+h/j/k/l here): take it out of the
+# tab and drop it at the point just past its edge in that direction. The pane
+# found there is split along its longer side and the moved pane takes the half
+# that point falls in, so two panes side by side swap, and a pane moved
+# towards a column joins it. With nothing past that edge, the pane goes along
+# that whole side of the tab instead (the right pane of two, moved down, spans
+# the bottom). herdr's own swap_pane_* only exchanges two panes.
+#
+# A pane can't be moved within its own tab, so it goes through a staging tab,
+# which herdr closes once it is empty (see herdr-layout).
+#
+# Usage: herdr-pane-move left|down|up|right
+set -euo pipefail
+
+herdr=$(command -v herdr || printf '%s' "$HOME/.local/bin/herdr")
+
+direction=${1:-}
+case $direction in
+left | down | up | right) ;;
+*)
+	printf 'usage: %s left|down|up|right\n' "${0##*/}" >&2
+	exit 2
+	;;
+esac
+
+workspace_id=${HERDR_ACTIVE_WORKSPACE_ID:-}
+tab_id=${HERDR_ACTIVE_TAB_ID:-}
+if [[ -z "$workspace_id" || -z "$tab_id" ]]; then
+	printf 'error: this command must run from an active Herdr tab\n' >&2
+	exit 1
+fi
+
+# tab_layout: the layout of the active tab, located through any of its panes.
+tab_layout() {
+	local pane
+	pane=$(
+		"$herdr" pane list --workspace "$workspace_id" |
+			jq -r --arg tab_id "$tab_id" \
+				'[.result.panes[] | select(.tab_id == $tab_id)][0].pane_id // empty'
+	)
+	[[ -n "$pane" ]] && "$herdr" pane layout --pane "$pane"
+}
+
+layout_json=$(tab_layout) || exit 0
+[[ $(jq '.result.layout.panes | length' <<<"$layout_json") -ge 2 ]] || exit 0
+pane=$(jq -r '.result.layout.focused_pane_id' <<<"$layout_json")
+
+# The point one cell past the pane's edge, in cell coordinates.
+read -r fx fy < <(
+	jq -r --arg pane "$pane" --arg dir "$direction" '
+		.result.layout.panes[] | select(.pane_id == $pane) | .rect
+		| if $dir == "left" then [.x - 1, .y + (.height / 2 | floor)]
+		elif $dir == "right" then [.x + .width, .y + (.height / 2 | floor)]
+		elif $dir == "up" then [.x + (.width / 2 | floor), .y - 1]
+		else [.x + (.width / 2 | floor), .y + .height] end
+		| @tsv
+	' <<<"$layout_json"
+)
+
+# pane_at JSON: the pane whose rect holds the point, or the nearest one.
+pane_at() {
+	jq -r --argjson fx "$fx" --argjson fy "$fy" --arg skip "$pane" '
+		[.result.layout.panes[] | select(.pane_id != $skip) | .rect as $r
+			| {pane_id, rect: $r,
+				d: ((if $fx < $r.x then $r.x - $fx
+					elif $fx >= $r.x + $r.width then $fx - ($r.x + $r.width) + 1
+					else 0 end)
+					+ (if $fy < $r.y then $r.y - $fy
+					elif $fy >= $r.y + $r.height then $fy - ($r.y + $r.height) + 1
+					else 0 end))}]
+		| min_by(.d) | select(.d == 0 or $nearest)
+		| [.pane_id, .rect.x, .rect.y, .rect.width, .rect.height] | @tsv
+	' --argjson nearest "${1:-false}"
+}
+
+# api METHOD PARAMS_JSON: one request over the herdr socket; prints the reply.
+api() {
+	jq -nc --arg method "$1" --argjson params "$2" \
+		'{id: "pane-move:\(now)", method: $method, params: $params}' |
+		python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.settimeout(2)
+s.connect(sys.argv[1])
+s.sendall(sys.stdin.buffer.read())
+reply = b""
+while not reply.endswith(b"\n"):
+    chunk = s.recv(65536)
+    if not chunk:
+        break
+    reply += chunk
+sys.stdout.write(reply.decode())
+' "${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}"
+}
+
+if [[ -n $(pane_at <<<"$layout_json") ]]; then
+	"$herdr" pane move "$pane" --new-tab --workspace "$workspace_id" --no-focus >/dev/null
+
+	layout_json=$(tab_layout)
+	read -r target tx ty tw th < <(pane_at true <<<"$layout_json")
+
+	# dwindle splits side by side when the pane is wider than tall in pixels
+	# (a JetBrainsMono 12 cell in kitty is about 10x22 px), and the moved pane
+	# goes first when the point lies in the target's first half.
+	if ((tw * 10 > th * 22)); then
+		split=right
+		first=$(((fx - tx) * 2 < tw))
+	else
+		split=down
+		first=$(((fy - ty) * 2 < th))
+	fi
+
+	"$herdr" pane move "$pane" --tab "$tab_id" --target-pane "$target" --split "$split" \
+		--ratio 0.5 --no-focus >/dev/null
+	if ((first)); then
+		"$herdr" pane swap --source-pane "$pane" --target-pane "$target" >/dev/null
+	fi
+else
+	# Nothing past that edge: like Hyprland, put the pane along that whole side
+	# of the tab (the right pane of two, moved down, spans the bottom). herdr
+	# can only split a pane, not the whole tab, so the layout tree is rebuilt:
+	# every pane but the tree's first leaf is parked in a staging tab, then
+	# placed back top-down, each split made by moving its second half's first
+	# pane beside its first half's first pane.
+	tree=$(api layout.export "$(jq -nc --arg tab_id "$tab_id" '{tab_id: $tab_id}')" |
+		jq -c '.result.layout.root')
+	mapfile -t ops < <(
+		jq -r --arg pane "$pane" --arg dir "$direction" '
+			def first_leaf: if .type == "pane" then .pane_id else .first | first_leaf end;
+			def without($p):
+				if .type == "pane" then (if .pane_id == $p then null else . end)
+				else (.first | without($p)) as $f | (.second | without($p)) as $s
+					| if $f == null then $s elif $s == null then $f
+					else .first = $f | .second = $s end
+				end;
+			def ops:
+				if .type == "pane" then empty
+				else [(.second | first_leaf), (.first | first_leaf), .direction, .ratio],
+					(.first | ops), (.second | ops)
+				end;
+			(without($pane)) as $rest
+			| {type: "pane", pane_id: $pane} as $moved
+			| (if $dir == "left" or $dir == "right" then "right" else "down" end) as $axis
+			| (if $dir == "left" or $dir == "up" then [$moved, $rest] else [$rest, $moved] end) as $halves
+			# Already spanning that side: nothing to do.
+			| if .type == "split" and .direction == $axis
+				and (if $dir == "left" or $dir == "up" then .first else .second end) == $moved
+			then empty
+			else {type: "split", direction: $axis, ratio: 0.5,
+				first: $halves[0], second: $halves[1]}
+				| first_leaf, (ops | @tsv)
+			end
+		' <<<"$tree"
+	)
+	((${#ops[@]})) || exit 0
+
+	anchor=${ops[0]}
+	staging=
+	while read -r other; do
+		[[ "$other" == "$anchor" ]] && continue
+		if [[ -z "$staging" ]]; then
+			staging=$(
+				"$herdr" pane move "$other" --new-tab --workspace "$workspace_id" --no-focus |
+					jq -r '.result.move_result.pane.tab_id'
+			)
+			staged=$other
+		else
+			"$herdr" pane move "$other" --tab "$staging" --split right \
+				--target-pane "$staged" --no-focus >/dev/null
+		fi
+	done < <(jq -r '.. | objects | select(.type == "pane") | .pane_id' <<<"$tree")
+
+	for op in "${ops[@]:1}"; do
+		IFS=$'\t' read -r moved target split ratio <<<"$op"
+		"$herdr" pane move "$moved" --tab "$tab_id" --target-pane "$target" \
+			--split "$split" --ratio "$ratio" --no-focus >/dev/null
+	done
+fi
+
+api pane.focus "$(jq -nc --arg pane_id "$pane" '{pane_id: $pane_id}')" >/dev/null 2>&1 || true

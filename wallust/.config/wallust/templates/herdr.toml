@@ -104,6 +104,39 @@ description = "open project"
 width = "80%"
 height = "80%"
 
+# Move the focused pane like Super+Shift+h/j/k/l moves a window in Hyprland
+# (herdr-pane-move); herdr's swap_pane_* only exchanges two panes.
+[[keys.command]]
+key = "prefix+shift+h"
+type = "shell"
+command = "~/.local/bin/herdr-pane-move left"
+description = "move pane left"
+
+[[keys.command]]
+key = "prefix+shift+j"
+type = "shell"
+command = "~/.local/bin/herdr-pane-move down"
+description = "move pane down"
+
+[[keys.command]]
+key = "prefix+shift+k"
+type = "shell"
+command = "~/.local/bin/herdr-pane-move up"
+description = "move pane up"
+
+[[keys.command]]
+key = "prefix+shift+l"
+type = "shell"
+command = "~/.local/bin/herdr-pane-move right"
+description = "move pane right"
+
+# Cycle tmux-like preset layouts (herdr-layout).
+[[keys.command]]
+key = "prefix+space"
+type = "shell"
+command = "~/.local/bin/herdr-layout next"
+description = "next pane layout"
+
 [[keys.command]]
 key = "ctrl+_"
 type = "shell"
