@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Create a new project: pick a parent folder (project-list --parents), a name
+# and a template, scaffold it, git init it so project-list picks it up, and
+# print its path on stdout. All prompts and tool output go to the terminal.
+# Usage: project-new [name]   (the name pre-fills the prompt)
+set -euo pipefail
+
+project_list=$HOME/.local/bin/project-list
+
+fzf_style=(
+	--ansi --delimiter '\t' --layout reverse --height 100% --info inline-right
+	--border rounded --pointer '▌'
+	--color 'border:4,label:4,prompt:4,pointer:5,hl:6,hl+:6,info:8,header:8,separator:8,scrollbar:8'
+)
+
+# Keep a failure on screen: the herdr popup closes as soon as we exit.
+die() {
+	printf '\e[31merror:\e[0m %s\n' "$1" >&2
+	read -rsn1 -p 'press any key' </dev/tty >&2 || true
+	exit 1
+}
+
+parent=$(
+	"$project_list" --parents | while IFS= read -r path; do
+		printf '%s\t%s\n' "${path/#$HOME/\~}" "$path"
+	done | fzf "${fzf_style[@]}" --with-nth 1 --accept-nth 2 \
+		--border-label ' new project · where ' --prompt 'folder ❯ '
+) || exit 1
+
+read -rep "name ❯ " -i "${1:-}" name </dev/tty >&2 || exit 1
+name=${name//[[:space:]]/}
+[[ -n "$name" ]] || exit 1
+[[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] ||
+	die "invalid name '$name' (letters, digits, . _ -)"
+dir=$parent/$name
+[[ ! -e "$dir" ]] || die "${dir/#$HOME/\~} already exists"
+
+# Template rows: "<id>\t<label>". The parent's language goes first.
+templates() {
+	local dotnet=() go=() other=()
+	if command -v dotnet >/dev/null; then
+		dotnet=(
+			$'dotnet:console\tdotnet · console app'
+			$'dotnet:webapi\tdotnet · web API'
+			$'dotnet:worker\tdotnet · worker service'
+			$'dotnet:classlib\tdotnet · class library'
+			$'dotnet:xunit\tdotnet · xUnit tests'
+			$'dotnet:sln\tdotnet · empty solution'
+		)
+	fi
+	command -v go >/dev/null && go=($'go\tgo · module')
+	command -v cargo >/dev/null && other+=($'cargo\trust · cargo binary')
+	command -v uv >/dev/null && other+=($'uv\tpython · uv project')
+	command -v npm >/dev/null && other+=($'npm\tnode · npm package')
+	command -v flutter >/dev/null && other+=($'flutter\tflutter · app')
+
+	case ${parent##*/} in
+	dotnet) printf '%s\n' "${dotnet[@]}" $'empty\tempty folder' "${go[@]}" "${other[@]}" ;;
+	golang) printf '%s\n' "${go[@]}" $'empty\tempty folder' "${dotnet[@]}" "${other[@]}" ;;
+	*) printf '%s\n' $'empty\tempty folder' "${dotnet[@]}" "${go[@]}" "${other[@]}" ;;
+	esac | grep -v '^$'
+}
+
+template=$(
+	templates | fzf "${fzf_style[@]}" --with-nth 2 --accept-nth 1 \
+		--border-label " new project · ${dir/#$HOME/\~} " --prompt 'template ❯ '
+) || exit 1
+
+{
+	case $template in
+	empty) mkdir -p "$dir" ;;
+	dotnet:*)
+		dotnet new "${template#dotnet:}" --name "$name" --output "$dir"
+		dotnet new gitignore --output "$dir"
+		;;
+	go) mkdir -p "$dir" && (cd "$dir" && go mod init "$name") ;;
+	cargo) cargo new "$dir" ;;
+	uv) uv init "$dir" ;;
+	npm) mkdir -p "$dir" && (cd "$dir" && npm init -y >/dev/null) ;;
+	# flutter wants a lowercase_with_underscores package name.
+	flutter)
+		project_name=$(tr '[:upper:].-' '[:lower:]__' <<<"$name")
+		flutter create --project-name "$project_name" "$dir"
+		;;
+	esac
+} >&2 || die "creating ${dir/#$HOME/\~} with $template failed"
+
+if [[ ! -e "$dir/.git" ]]; then
+	git -C "$dir" init --quiet >&2 || die "git init in ${dir/#$HOME/\~} failed"
+fi
+
+printf '%s\n' "$dir"

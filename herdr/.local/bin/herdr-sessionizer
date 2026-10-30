@@ -2,6 +2,7 @@
 set -euo pipefail
 
 project_list=$HOME/.local/bin/project-list
+project_new=$HOME/.local/bin/project-new
 
 if [[ $# -gt 1 ]]; then
 	printf 'usage: %s [directory]\n' "${0##*/}" >&2
@@ -64,6 +65,7 @@ workspace_for() {
 }
 
 # fzf rows: "<marker>\t<path with ~>\t<path>", open projects first.
+# Ctrl+N prints "new\t<query>" instead of a path: create a project.
 pick_project() {
 	local path open=() closed=()
 	for path in "${projects[@]}"; do
@@ -79,7 +81,8 @@ pick_project() {
 		--layout reverse --height 100% --info inline-right \
 		--border rounded --border-label ' herdr · open project ' \
 		--prompt 'project ❯ ' --pointer '▌' \
-		--header '● already open' \
+		--header '● already open · ctrl-n new project' \
+		--bind "ctrl-n:become(printf 'new\\t%s\\n' {q})" \
 		--color 'border:4,label:4,prompt:4,pointer:5,hl:6,hl+:6,info:8,header:8,separator:8,scrollbar:8'
 }
 
@@ -87,6 +90,9 @@ if [[ $# -eq 1 ]]; then
 	selected=$1
 else
 	selected=$(pick_project) || exit 0
+	if [[ "$selected" == new$'\t'* ]]; then
+		selected=$("$project_new" "${selected#new$'\t'}") || exit 0
+	fi
 fi
 
 if [[ -z "${selected:-}" ]]; then

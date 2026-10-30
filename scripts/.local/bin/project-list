@@ -1,7 +1,25 @@
 #!/usr/bin/env bash
 # Print the project directories that herdr-sessionizer and tmux-sessionizer
-# offer, one per line, without duplicates.
+# offer, one per line, without duplicates. With --parents, print instead the
+# directories project-new can create a project in.
 set -euo pipefail
+
+# The folders list_projects scans for repos: each ~/projects/<group>, with
+# backend split one level deeper by language (backend/dotnet, backend/golang).
+list_parents() {
+	[[ -d "$HOME/projects" ]] || return 0
+	find "$HOME/projects" -mindepth 1 -maxdepth 1 -type d ! -name '.*' \
+		! -name backend -print 2>/dev/null | sort
+	if [[ -d "$HOME/projects/backend" ]]; then
+		find "$HOME/projects/backend" -mindepth 1 -maxdepth 1 -type d \
+			! -name '.*' -print 2>/dev/null | sort
+	fi
+}
+
+if [[ "${1:-}" == --parents ]]; then
+	list_parents
+	exit 0
+fi
 
 list_projects() {
 	printf '%s\n' "$HOME"
