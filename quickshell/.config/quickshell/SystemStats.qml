@@ -1,8 +1,8 @@
 import QtQuick
 import Quickshell
 
-// cpu (leader), then memory and temperature in the drawer.
-Drawer {
+// cpu, memory and temperature, always shown.
+Column {
 	id: root
 
 	property real cpu: 0
@@ -24,7 +24,9 @@ Drawer {
 		return (kib / 1048576).toFixed(1);
 	}
 
-	leader: BarIcon {
+	width: Theme.barWidth
+
+	BarIcon {
 		icon: "\u{f035b}"
 		color: root.tint(root.level(root.cpu))
 		blink: root.level(root.cpu) === "critical"

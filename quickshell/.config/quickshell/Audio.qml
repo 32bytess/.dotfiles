@@ -25,7 +25,6 @@ Drawer {
 			: root.volume < 0.67 ? "\u{f0580}"
 			: "\u{f057e}"
 		color: root.muted ? Theme.muted : Theme.accent
-		label: root.muted ? "mute" : Math.round(root.volume * 100) + "%"
 		tooltip: root.muted ? "Muted" : Math.round(root.volume * 100) + "%"
 		onClicked: button => {
 			if (button === Qt.RightButton) {

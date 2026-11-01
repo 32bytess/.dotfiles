@@ -19,15 +19,13 @@ BarIcon {
 		return h + "h " + m + "min";
 	}
 
-	present: dev !== null && dev.isLaptopBattery
-	visible: present
+	visible: dev !== null && dev.isLaptopBattery
 	icon: charging ? "\u{f12a7}" : plugged ? "\u{f12a6}" : icons[Math.min(5, Math.floor(level * 6))]
 	color: charging ? Theme.info
 		: plugged ? Theme.fg
 		: level <= 0.15 ? Theme.error
 		: level <= 0.30 ? Theme.warning
 		: Theme.accent
-	label: Math.round(level * 100) + "%"
 	blink: !charging && !plugged && level <= 0.15
 	tooltip: dev === null ? ""
 		: Math.round(level * 100) + "%"

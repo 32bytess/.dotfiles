@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 
-// Hours over minutes, then weekday and day of month.
+// Hours over minutes, then day of month over month.
 Item {
 	id: root
 
@@ -19,7 +19,7 @@ Item {
 		anchors.centerIn: parent
 		width: Theme.pillWidth
 		height: parent.height - 4
-		radius: 10
+		radius: 6
 		color: Theme.fg
 		opacity: mouse.containsMouse ? 0.1 : 0
 
@@ -35,7 +35,7 @@ Item {
 			anchors.horizontalCenter: parent.horizontalCenter
 			text: Qt.formatDateTime(clock.date, "HH")
 			font.family: Theme.font
-			font.pixelSize: 17
+			font.pixelSize: 11
 			font.bold: true
 			color: Theme.fg
 		}
@@ -44,7 +44,7 @@ Item {
 			anchors.horizontalCenter: parent.horizontalCenter
 			text: Qt.formatDateTime(clock.date, "mm")
 			font.family: Theme.font
-			font.pixelSize: 17
+			font.pixelSize: 11
 			color: Theme.accent
 		}
 
@@ -55,19 +55,19 @@ Item {
 
 		Text {
 			anchors.horizontalCenter: parent.horizontalCenter
-			text: Qt.formatDateTime(clock.date, "ddd").toUpperCase()
+			text: Qt.formatDateTime(clock.date, "dd")
 			font.family: Theme.font
 			font.pixelSize: 9
-			font.bold: true
-			color: Theme.muted
+			color: Theme.fg
 		}
 
 		Text {
 			anchors.horizontalCenter: parent.horizontalCenter
-			text: Qt.formatDateTime(clock.date, "d")
+			text: Qt.formatDateTime(clock.date, "MMM").toLowerCase()
 			font.family: Theme.font
-			font.pixelSize: 11
-			color: Theme.fg
+			font.pixelSize: 7
+			font.bold: true
+			color: Theme.muted
 		}
 	}
 

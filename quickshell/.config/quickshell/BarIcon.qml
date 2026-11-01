@@ -10,11 +10,8 @@ Item {
 	property string label
 	property color color: Theme.accent
 	property string tooltip
-	property int size: 16
+	property int size: 12
 	property bool blink: false
-	// Whether the module applies on this machine at all. `visible` can't say,
-	// since it also goes false whenever the open bar is hidden.
-	property bool present: true
 
 	signal clicked(int button)
 	signal scrolled(int steps)
@@ -27,7 +24,7 @@ Item {
 		anchors.centerIn: parent
 		width: Theme.pillWidth
 		height: parent.height - 4
-		radius: 10
+		radius: 6
 		color: flash.opacity > 0 ? Theme.error : Theme.fg
 		opacity: flash.opacity > 0 ? flash.opacity : mouse.containsMouse ? 0.1 : 0
 
@@ -74,7 +71,7 @@ Item {
 			visible: root.label !== ""
 			text: root.label
 			font.family: Theme.font
-			font.pixelSize: 9
+			font.pixelSize: 7
 			font.bold: true
 			color: flash.opacity > 0.5 ? Theme.bg : Qt.alpha(Theme.fg, 0.75)
 		}

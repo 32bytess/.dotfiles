@@ -10,6 +10,7 @@ Column {
 
 	required property QsWindow window
 	readonly property alias count: items.count
+	readonly property var hidden: ["nm-applet", "blueman"]
 
 	width: Theme.barWidth
 	topPadding: 4
@@ -18,7 +19,8 @@ Column {
 
 	Repeater {
 		id: items
-		model: SystemTray.items.values
+		// The bar's network icon covers these, so their tray icons are dropped.
+		model: SystemTray.items.values.filter(i => !root.hidden.includes(i.id))
 
 		Item {
 			id: entry
@@ -27,11 +29,11 @@ Column {
 			readonly property string tooltip: modelData.tooltipTitle || modelData.title
 
 			width: Theme.barWidth
-			height: 18
+			height: 14
 
 			IconImage {
 				anchors.centerIn: parent
-				implicitSize: 18
+				implicitSize: 14
 				source: entry.modelData.icon
 				scale: mouse.containsMouse ? 1.12 : 1
 

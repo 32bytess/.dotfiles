@@ -1,7 +1,6 @@
 pragma Singleton
 
 // State shared by every screen's bar, and the IPC entry points:
-//   qs ipc call bar toggle         pin/unpin the bar on the focused monitor
 //   qs ipc call bar refresh vpn    re-poll a module now (nordvpn-waybar)
 import QtQuick
 import Quickshell
@@ -11,9 +10,7 @@ import Quickshell.Io
 Singleton {
 	id: root
 
-	property var pinned: []
-
-	// Workspace labels for the open bar and the strip; anything not listed
+	// Workspace labels for the bar; anything not listed
 	// falls back to the workspace name.
 	readonly property var workspaceIcons: ({ "1": ">_" })
 
@@ -22,11 +19,6 @@ Singleton {
 	}
 
 	signal refreshRequested(string name)
-
-	function togglePinned(name) {
-		const i = pinned.indexOf(name);
-		pinned = i < 0 ? pinned.concat([name]) : pinned.filter(n => n !== name);
-	}
 
 	function run(cmd) {
 		Quickshell.execDetached(["sh", "-c", cmd]);
@@ -42,12 +34,6 @@ Singleton {
 
 	IpcHandler {
 		target: "bar"
-
-		function toggle(): void {
-			const m = Hyprland.focusedMonitor;
-			if (m)
-				root.togglePinned(m.name);
-		}
 
 		function refresh(name: string): void {
 			root.refreshRequested(name);

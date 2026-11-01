@@ -24,7 +24,7 @@ Item {
 		y: column.y + (root.activeItem !== null ? root.activeItem.y : 0)
 		width: Theme.pillWidth
 		height: root.activeItem !== null ? root.activeItem.height : 0
-		radius: 10
+		radius: 6
 		color: Theme.accent
 		visible: root.activeItem !== null
 
@@ -50,7 +50,7 @@ Item {
 				readonly property bool active: index === root.activeIndex
 
 				width: parent.width
-				height: active ? 40 : 28
+				height: active ? 30 : 22
 
 				Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
@@ -58,7 +58,7 @@ Item {
 					anchors.centerIn: parent
 					width: Theme.pillWidth
 					height: parent.height
-					radius: 10
+					radius: 6
 					color: button.modelData.urgent ? Theme.error : Theme.fg
 					opacity: button.modelData.urgent ? 1 : mouse.containsMouse && !button.active ? 0.1 : 0
 
@@ -69,7 +69,7 @@ Item {
 					anchors.centerIn: parent
 					text: BarState.workspaceLabel(button.modelData)
 					font.family: Theme.font
-					font.pixelSize: button.active ? 14 : 12
+					font.pixelSize: button.active ? 11 : 10
 					font.bold: button.active
 					color: button.active || button.modelData.urgent ? Theme.bg
 						: mouse.containsMouse ? Theme.fg : Theme.muted
