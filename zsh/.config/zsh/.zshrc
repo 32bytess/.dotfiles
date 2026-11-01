@@ -43,7 +43,20 @@ alias light='light -S'
 
 # vim mode in zsh
 bindkey -v
-bindkey -s ^f "tmux-sessionizer\n"
+# Ctrl+F: open a project. herdr by default; tmux only when already inside it.
+# Outside herdr, pick the project in the running server, then attach to it.
+sessionizer() {
+	if [[ -n "${TMUX:-}" ]]; then
+		tmux-sessionizer "$@"
+	elif [[ -n "${HERDR_ENV:-}" ]]; then
+		herdr-sessionizer "$@"
+	elif herdr status server --json 2>/dev/null | jq -e .running &>/dev/null; then
+		herdr-sessionizer "$@" && herdr
+	else
+		herdr
+	fi
+}
+bindkey -s ^f "sessionizer\n"
 export EDITOR="nvim"
 
 # herdr: label the tab with this pane's command and path (herdr-tab-status).
