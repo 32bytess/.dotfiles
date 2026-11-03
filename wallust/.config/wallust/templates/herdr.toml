@@ -83,7 +83,7 @@ split_vertical = ["prefix+%", "prefix+|"]
 split_horizontal = ["prefix+\"", "prefix+minus"]
 close_pane = "prefix+x"
 zoom = "prefix+z"
-edit_scrollback = "prefix+["
+copy_mode = "prefix+["
 
 rename_tab = "prefix+comma"
 close_tab = "prefix+ampersand"

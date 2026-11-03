@@ -47,6 +47,7 @@ disappear from logind before exec'ing `/usr/bin/start-hyprland`.
 | `wayland-sessions/hyprland.desktop` | `/usr/local/share/wayland-sessions/` | Shadows the packaged entry; `SessionDir` searches `/usr/local` first |
 | `sysctl.d/99-zram-swap.conf` | `/etc/sysctl.d/` | zram swap tuning; overrides tuned's swappiness |
 | `modprobe.d/btusb.conf` | `/etc/modprobe.d/` | Disables Bluetooth USB autosuspend |
+| `logind.conf.d/10-power-key.conf` | `/etc/systemd/logind.conf.d/` | Stops logind powering off on the power key |
 
 The `Exec=` line has to be one whitespace-free token. SDDM passes it to
 `/etc/sddm/wayland-session`, which ends in an unquoted `exec $@`: any quoting is
@@ -111,3 +112,24 @@ Bluetooth, and try another `linux-firmware` build.
 
 Check: `cat /sys/module/btusb/parameters/enable_autosuspend` prints `N` after a
 reboot, and `journalctl -k -b | grep -c 'Mediatek coredump'` stays at 0.
+
+## What this fixes: power key shuts down immediately
+
+```sh
+sudo install -Dm644 system/logind.conf.d/10-power-key.conf \
+    /etc/systemd/logind.conf.d/10-power-key.conf
+sudo systemctl kill -s HUP systemd-logind  # reload; never restart logind, it ends the session
+```
+
+Uninstall: remove `/etc/systemd/logind.conf.d/10-power-key.conf` and send the
+HUP again.
+
+Both compositors bind `XF86PowerOff` (Hyprland: the rofi power menu, Sway: a
+swaynag confirm), but neither takes logind's `handle-power-key` inhibitor, so
+logind also acts on the key, and its default is `HandlePowerKey=poweroff`: the
+machine shut down before the menu could be used. The drop-in makes logind
+ignore a short press. Holding the button still forces the hardware off.
+
+Check: `busctl get-property org.freedesktop.login1 /org/freedesktop/login1
+org.freedesktop.login1.Manager HandlePowerKey` prints `s "ignore"`, and a press
+opens the power menu while the PC stays on.
