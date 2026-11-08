@@ -17,6 +17,8 @@ pkill -SIGUSR2 waybar 2>/dev/null
 # block here waiting for a swaync that never answers.
 pgrep -x swaync >/dev/null && timeout 2 swaync-client --reload-css >/dev/null 2>&1
 pkill -SIGUSR1 kitty 2>/dev/null
+# Ghostty reloads its config (and so ./theme) on SIGUSR2.
+pkill -SIGUSR2 -x ghostty 2>/dev/null
 tmux source-file ~/.config/tmux/theme.conf 2>/dev/null
 pkill -SIGUSR1 nvim 2>/dev/null
 # Also wallust's hook in wallust.toml; repeated here because reloading is

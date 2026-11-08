@@ -27,7 +27,7 @@ export PATH="$PATH":"$HOME/.pub-cache/bin"
 # Go
 export GOPATH=$HOME/go
 export PATH="$GOPATH/bin:$PATH"
-export GOROOT=$HOME/.local/opt/go-v1.26.0
+export GOROOT=$HOME/.local/opt/go-v1.27.3
 export PATH=$GOROOT/bin:$PATH
 
 # .NET global tools (dotnet tool install -g ...)

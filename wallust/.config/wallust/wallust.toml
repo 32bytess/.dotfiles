@@ -27,6 +27,9 @@ swaync.target = "~/.config/swaync/colors.css"
 kitty.template = "kitty.conf"
 kitty.target = "~/.config/kitty/theme.conf"
 
+ghostty.template = "ghostty"
+ghostty.target = "~/.config/ghostty/theme"
+
 tmux.template = "tmux.conf"
 tmux.target = "~/.config/tmux/theme.conf"
 
