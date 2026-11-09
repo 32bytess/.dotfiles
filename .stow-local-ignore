@@ -10,3 +10,4 @@
 # wallust generated files
 ^/\.config/herdr/config\.toml$
 ^/\.config/ghostty/theme$
+^/\.config/nvim/lua/theme/colors\.lua$
