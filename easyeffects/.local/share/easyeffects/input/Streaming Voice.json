@@ -17,7 +17,7 @@
             "mode": "RLC (BT)",
             "slope": "x2",
             "equal-mode": "IIR",
-            "frequency": 80.0,
+            "frequency": 100.0,
             "quality": 0.0,
             "balance": 0.0,
             "width": 4.0
@@ -27,8 +27,8 @@
             "input-gain": 0.0,
             "output-gain": 0.0,
             "enable-vad": true,
-            "vad-thres": 50.0,
-            "release": 20.0,
+            "vad-thres": 75.0,
+            "release": 200.0,
             "wet": 0.0
         },
         "gate#0": {
@@ -36,13 +36,13 @@
             "input-gain": 0.0,
             "output-gain": 0.0,
             "attack": 5.0,
-            "release": 250.0,
-            "curve-threshold": -42.0,
+            "release": 200.0,
+            "curve-threshold": -34.0,
             "curve-zone": -6.0,
             "hysteresis": true,
             "hysteresis-threshold": -6.0,
             "hysteresis-zone": -6.0,
-            "reduction": -15.0,
+            "reduction": -36.0,
             "makeup": 0.0,
             "dry": -100.0,
             "wet": 0.0
@@ -54,10 +54,10 @@
             "mode": "Downward",
             "attack": 10.0,
             "release": 100.0,
-            "threshold": -20.0,
+            "threshold": -18.0,
             "ratio": 3.0,
             "knee": -6.0,
-            "makeup": 6.0,
+            "makeup": 5.0,
             "dry": -100.0,
             "wet": 0.0
         },
@@ -84,7 +84,7 @@
                     "mode": "RLC (BT)",
                     "slope": "x1",
                     "frequency": 3000.0,
-                    "gain": 1.5,
+                    "gain": 1.0,
                     "q": 1.0,
                     "mute": false,
                     "solo": false
@@ -94,7 +94,7 @@
                     "mode": "RLC (BT)",
                     "slope": "x1",
                     "frequency": 5000.0,
-                    "gain": 2.5,
+                    "gain": 1.0,
                     "q": 0.7,
                     "mute": false,
                     "solo": false
@@ -116,7 +116,7 @@
                     "mode": "RLC (BT)",
                     "slope": "x1",
                     "frequency": 3000.0,
-                    "gain": 1.5,
+                    "gain": 1.0,
                     "q": 1.0,
                     "mute": false,
                     "solo": false
@@ -126,7 +126,7 @@
                     "mode": "RLC (BT)",
                     "slope": "x1",
                     "frequency": 5000.0,
-                    "gain": 2.5,
+                    "gain": 1.0,
                     "q": 0.7,
                     "mute": false,
                     "solo": false

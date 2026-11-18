@@ -40,9 +40,10 @@ run_detached() {
 
 wall_mode() {
 	case "${ROFI_RETV:-0}" in
-	1) run_detached "$BIN/wallpaper-picker" "$ROFI_INFO" && exit 0 ;;
+
+	1) run_detached "$BIN/wallpaper-picker" --wall-only "$ROFI_INFO" && exit 0 ;;
 	10) run_detached "$BIN/wallpaper-picker" --random "$WALL_DIR" && exit 0 ;;
-	11) run_detached "$BIN/wallpaper-picker" --wall-only "$ROFI_INFO" && exit 0 ;;
+	11) run_detached "$BIN/wallpaper-picker" "$ROFI_INFO" && exit 0 ;;
 	esac
 
 	local walls current selected=0 i t
@@ -56,7 +57,7 @@ wall_mode() {
 	done
 
 	printf '\0prompt\x1fWallpaper\n'
-	printf '\0message\x1fEnter image + theme · Alt+Enter image only · Alt+R random · Tab themes\n'
+	printf '\0message\x1fEnter image only · Alt+Enter image + theme · Alt+R random · Tab themes\n'
 	printf '\0no-custom\x1ftrue\n'
 	# Without this rofi swallows the -kb-custom-N keys (Alt+R, Alt+Enter).
 	printf '\0use-hot-keys\x1ftrue\n'
@@ -111,7 +112,10 @@ theme_mode() {
 
 case "${1:-}" in
 --wall) wall_mode ;;
---theme) shift; theme_mode "$@" ;;
+--theme)
+	shift
+	theme_mode "$@"
+	;;
 *)
 	show=Wallpaper
 	if [ "${1:-}" = "--show" ]; then
