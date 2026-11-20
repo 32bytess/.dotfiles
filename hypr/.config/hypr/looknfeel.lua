@@ -6,7 +6,7 @@
 
 -- Keep Kitty opaque at the compositor level so background_opacity in kitty.conf
 -- has sole control over Kitty's transparency (and keeps text crisp).
-o.window("kitty", { opacity = "1.0 override 1.0 override" })
+-- o.window("kitty", { opacity = "1.0 override 1.0 override" })
 
 -- https://wiki.hypr.land/Configuring/Basics/Variables/#general
 -- hl.config({
