@@ -38,7 +38,7 @@ def draw_tab(
         head, _, rest = tab.title.partition(" ")
         screen.draw(" ")
         screen.cursor.bold = True
-        screen.draw(head)
+        # screen.draw(head)
         screen.cursor.bold = False
         if rest:
             screen.draw(f" {rest}")
