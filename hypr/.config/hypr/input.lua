@@ -10,7 +10,7 @@ hl.config({
 		kb_options = "caps:escape_shifted_capslock,ctrl:swap_lalt_lctl,grp:alt_shift_toggle",
 
 		-- Use a specific keyboard variant if needed (e.g. intl for international keyboards).
-		kb_variant = "intl",
+		kb_variant = "",
 
 		-- Change speed of keyboard repeat.
 		repeat_rate = 40,
