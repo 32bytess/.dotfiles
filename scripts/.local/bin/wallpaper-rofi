@@ -39,13 +39,19 @@ run_detached() {
 }
 
 wall_mode() {
-	case "${ROFI_RETV:-0}" in
+	local walls current selected=0 i t
+	current=$(cat "$STATE_FILE" 2>/dev/null || true)
 
+	case "${ROFI_RETV:-0}" in
 	1) run_detached "$BIN/wallpaper-picker" --wall-only "$ROFI_INFO" && exit 0 ;;
 	10) run_detached "$BIN/wallpaper-picker" --random "$WALL_DIR" && exit 0 ;;
 	11) run_detached "$BIN/wallpaper-picker" "$ROFI_INFO" && exit 0 ;;
+	12)
+		run_detached "$BIN/wallpaper-picker" --wall-only \
+			"$(list_walls | grep -vxF "${current:-/nonexistent}" | shuf -n 1)" &&
+			exit 0
+		;;
 	esac
-
 	local walls current selected=0 i t
 	mapfile -t walls < <(list_walls)
 	current=$(cat "$STATE_FILE" 2>/dev/null || true)
@@ -57,7 +63,7 @@ wall_mode() {
 	done
 
 	printf '\0prompt\x1fWallpaper\n'
-	printf '\0message\x1fEnter image only · Alt+Enter image + theme · Alt+R random · Tab themes\n'
+	printf '\0message\x1fEnter image only · Alt+Enter image + theme · Ctrl+R random image · Alt+R random + theme · Tab themes\n'
 	printf '\0no-custom\x1ftrue\n'
 	# Without this rofi swallows the -kb-custom-N keys (Alt+R, Alt+Enter).
 	printf '\0use-hot-keys\x1ftrue\n'
@@ -150,7 +156,7 @@ case "${1:-}" in
 		-kb-element-next "" -kb-element-prev "" \
 		-kb-mode-next "Tab,Control+Tab,Shift+Right" \
 		-kb-mode-previous "ISO_Left_Tab,Control+ISO_Left_Tab,Shift+Left" \
-		-kb-custom-1 "Alt+r" -kb-custom-2 "Alt+Return" \
+		-kb-custom-1 "Alt+r" -kb-custom-2 "Alt+Return" -kb-custom-3 "Control+r" \
 		-theme ~/.config/rofi/wallpaper.rasi
 	;;
 esac

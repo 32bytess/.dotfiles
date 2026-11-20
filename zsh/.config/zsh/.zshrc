@@ -18,20 +18,25 @@ source $ZSH/oh-my-zsh.sh
 # set after oh-my-zsh, whose termsupport overwrites it.
 ZSH_THEME_TERM_TAB_TITLE_IDLE="%1~"
 
-# PATH
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
-export PATH="$HOME/sdks/flutter/bin:$PATH"
-export PATH="$PATH":"$HOME/.pub-cache/bin"
+# PATH (deduplicated; Omarchy mise wrappers stay ahead via omarchy.zsh)
+typeset -U path
+path+=(
+	"$HOME/.local/bin"
+	"$HOME/.cargo/bin"
+	"$HOME/sdks/flutter/bin"
+	"$HOME/.pub-cache/bin"
+	"$HOME/.dotnet/tools"
+	"$HOME/.npm-global/bin"
+	"$HOME/.opencode/bin"
+)
 
 # Go
-export GOPATH=$HOME/go
-export PATH="$GOPATH/bin:$PATH"
-export GOROOT=$HOME/.local/opt/go-v1.27.3
-export PATH=$GOROOT/bin:$PATH
-
-# .NET global tools (dotnet tool install -g ...)
-export PATH="$PATH:$HOME/.dotnet/tools"
+export GOPATH="$HOME/go"
+[[ -d "$GOPATH/bin" ]] && path+=("$GOPATH/bin")
+if [[ -d "$HOME/.local/opt/go-v1.27.3/bin" ]]; then
+	export GOROOT="$HOME/.local/opt/go-v1.27.3"
+	path=("$GOROOT/bin" $path)
+fi
 
 # aliases
 alias vim='nvim'
@@ -59,6 +64,11 @@ sessionizer() {
 bindkey -s ^f "sessionizer\n"
 export EDITOR="nvim"
 
+# Omarchy environment, tools (mise/zoxide/fzf/try), aliases, and helper functions
+if [[ -d "${OMARCHY_PATH:-/usr/share/omarchy}" && -r "$ZDOTDIR/omarchy.zsh" ]]; then
+	source "$ZDOTDIR/omarchy.zsh"
+fi
+
 # herdr: label the tab with this pane's command and path (herdr-tab-status).
 if [[ -n "${HERDR_PANE_ID:-}" ]]; then
 	autoload -Uz add-zsh-hook
@@ -72,8 +82,3 @@ fi
 
 # To customize prompt, run `p10k configure` or edit ~/.config/zsh/.p10k.zsh.
 [[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh
-
-export PATH="$HOME/.npm-global/bin:$PATH"
-
-# opencode
-export PATH=$HOME/.opencode/bin:$PATH

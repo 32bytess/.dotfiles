@@ -8,3 +8,6 @@ kitty/.config/kitty/theme.conf
 ghostty/.config/ghostty/theme
 tmux/.config/tmux/theme.conf
 herdr/.config/herdr/config.toml
+
+# herdr runtime plugin state
+herdr/.config/herdr/plugins/config/
