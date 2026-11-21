@@ -69,12 +69,43 @@ if [[ -d "${OMARCHY_PATH:-/usr/share/omarchy}" && -r "$ZDOTDIR/omarchy.zsh" ]]; 
 	source "$ZDOTDIR/omarchy.zsh"
 fi
 
-# herdr: label the tab with this pane's command and path (herdr-tab-status).
+# herdr: label the tab with its position and running command (herdr-tab-status).
 if [[ -n "${HERDR_PANE_ID:-}" ]]; then
 	autoload -Uz add-zsh-hook
 	_herdr_tab_status_precmd() { herdr-tab-status "$HERDR_PANE_ID" &>/dev/null &! }
 	_herdr_tab_status_preexec() {
-		herdr-tab-status "$HERDR_PANE_ID" "${${(z)1}[1]}" &>/dev/null &!
+		local -a words=(${(z)${2:-$1}})
+		local i=1 j w cmd=""
+		while (( i <= ${#words} )); do
+			w=${words[i]}
+			case "$w" in
+			*=*) ((i++)); continue ;;
+			sudo | doas | env | command | builtin | exec | noglob | nocorrect | time)
+				((i++))
+				while (( i <= ${#words} )) && [[ ${words[i]} == -* || ${words[i]} == *=* ]]; do
+					((i++))
+				done
+				continue
+				;;
+			printf | clear)
+				j=$((i + 1))
+				while (( j <= ${#words} )); do
+					if [[ ${words[j]} == '&&' || ${words[j]} == ';' ]]; then
+						i=$((j + 1))
+						continue 2
+					fi
+					((j++))
+				done
+				cmd=$w
+				break
+				;;
+			*)
+				cmd=$w
+				break
+				;;
+			esac
+		done
+		herdr-tab-status "$HERDR_PANE_ID" "${(Q)cmd}" &>/dev/null &!
 	}
 	add-zsh-hook precmd _herdr_tab_status_precmd
 	add-zsh-hook preexec _herdr_tab_status_preexec

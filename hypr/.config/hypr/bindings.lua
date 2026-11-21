@@ -49,15 +49,17 @@ o.bind(mod .. " + B", "Keybindings", "omarchy-menu-keybindings")
 -- Replace SUPER + W (was: close window, kept on SUPER + Q) with cycle workspace layout.
 o.rebind(mod .. " + W", "Cycle workspace layout", "omarchy-hyprland-workspace-layout-toggle")
 
+o.rebind(mod .. " + G", "Open Gemini WebApp", ' omarchy-launch-webapp "https://gemini.google.com" ')
+
 -- Restore Right Alt as normal Alt by moving Omarchy's default push-to-talk
 -- dictation binding from ALT + Alt_R to F9.
 if o.dictation_installed() then
-  hl.unbind("ALT + Alt_R")
-  o.bind_hold(
-    "F9",
-    "Start dictation (push-to-talk)",
-    "omarchy-dictation start",
-    "Stop dictation (push-to-talk)",
-    "omarchy-dictation stop"
-  )
+	hl.unbind("ALT + Alt_R")
+	o.bind_hold(
+		"F9",
+		"Start dictation (push-to-talk)",
+		"omarchy-dictation start",
+		"Stop dictation (push-to-talk)",
+		"omarchy-dictation stop"
+	)
 end

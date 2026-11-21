@@ -6,7 +6,7 @@
 hl.config({
 	input = {
 		-- Use multiple keyboard layouts and switch between them with Left Alt + Right Alt.
-		kb_layout = "us,dk,eu,ara",
+		kb_layout = "us",
 		kb_options = "caps:escape_shifted_capslock,ctrl:swap_lalt_lctl,grp:alt_shift_toggle",
 
 		-- Use a specific keyboard variant if needed (e.g. intl for international keyboards).

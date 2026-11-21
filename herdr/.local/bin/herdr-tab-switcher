@@ -25,9 +25,10 @@ target_number=$1
 if [[ "$target_number" == "toggle" ]]; then
 	active_number=$(
 		jq -er --arg tab_id "$active_tab_id" '
-			(.result.tabs // .tabs // [])[]
-			| select((.tab_id // .id) == $tab_id)
-			| .number
+			(.result.tabs // .tabs // [])
+			| to_entries[]
+			| select((.value.tab_id // .value.id) == $tab_id)
+			| .key + 1
 		' <<<"$tab_json"
 	)
 
@@ -43,11 +44,8 @@ fi
 
 target_tab_id=$(
 	jq -r --argjson number "$target_number" '
-		first(
-			(.result.tabs // .tabs // [])[]
-			| select(.number == $number)
-			| (.tab_id // .id)
-		) // empty
+		(.result.tabs // .tabs // [])[$number - 1]
+		| (.tab_id // .id) // empty
 	' <<<"$tab_json"
 )
 

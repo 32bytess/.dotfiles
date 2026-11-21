@@ -1,52 +1,104 @@
 #!/usr/bin/env bash
-# Label the focused pane's tab "<number> <command>" (the shell's name when
-# idle) and put the pane's path in the outer terminal's window title, which
-# kitty shows at the left of its bottom bar. Called by zsh (precmd/preexec,
-# with the pane id and the command about to run) and by the tab-status plugin
-# on pane.focused (no arguments; the pane id comes from the event).
+# Label each auto-managed tab "<position> <command>" (the shell's name when
+# idle) and put the focused pane's path in the outer terminal's window title,
+# which kitty shows at the left of its bottom bar. Called by zsh
+# (precmd/preexec, with the pane id and the command about to run) and by the
+# tab-status plugin on pane.focused, pane.agent_detected, tab.created,
+# tab.closed, and tab.moved (no arguments; ids come from the event).
 #
-# Tabs renamed by hand are left alone: only labels that are a bare tab number
-# or start with "<number> " are treated as ours.
+# Uses each tab's 1-based position in the workspace tab list rather than
+# herdr's `.number` (which is monotonic and skips closed tabs). Tabs renamed by
+# hand are left alone: only labels that are a bare number or start with
+# "<number> " are treated as ours.
 set -euo pipefail
 
 herdr=$(command -v herdr || printf '%s' "$HOME/.local/bin/herdr")
 
 pane_id=${1:-}
 command_name=${2:-}
+workspace_id=
 if [[ -z "$pane_id" && -n "${HERDR_PLUGIN_EVENT_JSON:-}" ]]; then
-	pane_id=$(jq -r '.data.pane_id // empty' <<<"$HERDR_PLUGIN_EVENT_JSON")
+	{
+		IFS= read -r pane_id || true
+		IFS= read -r workspace_id || true
+	} < <(
+		jq -r '
+			(.data.pane_id // ""),
+			(.data.workspace_id // .data.tab.workspace_id // "")
+		' <<<"$HERDR_PLUGIN_EVENT_JSON"
+	)
 fi
-[[ -n "$pane_id" ]] || exit 0
+[[ -n "$pane_id" || -n "$workspace_id" ]] || exit 0
+
+renumber_tabs() {
+	local tabs_json=$1 target_tab_id=${2:-} target_cmd=${3:-}
+	local pos tid label new_label rest
+
+	while IFS=$'\t' read -r pos tid label; do
+		[[ "$label" =~ ^[0-9]+($|\ ) ]] || continue
+
+		if [[ -n "$target_tab_id" && "$tid" == "$target_tab_id" ]]; then
+			new_label="$pos${target_cmd:+ $target_cmd}"
+		elif [[ "$label" == *" "* ]]; then
+			rest=${label#* }
+			new_label="$pos $rest"
+		else
+			new_label="$pos"
+		fi
+
+		if [[ "$new_label" != "$label" ]]; then
+			"$herdr" tab rename "$tid" "$new_label" >/dev/null
+		fi
+	done < <(
+		jq -r '
+			(.result.tabs // [])
+			| to_entries[]
+			| [(.key + 1), .value.tab_id, .value.label]
+			| @tsv
+		' <<<"$tabs_json"
+	)
+}
+
+# Workspace-level tab events (tab.closed, tab.moved, tab.created): renumber all
+# auto-managed tabs in display order so indices stay contiguous 1..N.
+if [[ -z "$pane_id" ]]; then
+	tabs_json=$("$herdr" tab list --workspace "$workspace_id") || exit 0
+	renumber_tabs "$tabs_json"
+	exit 0
+fi
 
 pane_json=$("$herdr" pane get "$pane_id") || exit 0
-IFS=$'\t' read -r focused tab_id workspace_id cwd < <(
-	jq -r '.result.pane | [.focused, .tab_id, .workspace_id,
-		(.foreground_cwd // .cwd // "")] | @tsv' <<<"$pane_json"
+{
+	IFS= read -r focused || true
+	IFS= read -r tab_id || true
+	IFS= read -r workspace_id || true
+	IFS= read -r cwd || true
+	IFS= read -r agent || true
+} < <(
+	jq -r '.result.pane | (
+		(.focused | tostring),
+		(.tab_id // ""),
+		(.workspace_id // ""),
+		(.foreground_cwd // .cwd // ""),
+		(.agent // "")
+	)' <<<"$pane_json"
 )
-[[ "$focused" == "true" && -n "$cwd" ]] || exit 0
+[[ "$focused" == "true" && -n "$workspace_id" ]] || exit 0
 
-IFS=$'\t' read -r number label < <(
-	"$herdr" tab list --workspace "$workspace_id" |
-		jq -r --arg tab_id "$tab_id" '
-			(.result.tabs // [])[] | select(.tab_id == $tab_id)
-			| [.number, .label] | @tsv
-		'
-)
-[[ -n "${number:-}" ]] || exit 0
-
-path=${cwd/#$HOME/\~}
-# Keep long paths readable: …/<parent>/<dir>.
-if ((${#path} > 40)); then
-	path="…/$(basename "$(dirname "$cwd")")/$(basename "$cwd")"
-fi
-# "<workspace> <path>", like tmux's "<session> <path>"; kitty's tab_bar.py
-# bolds the first word.
-workspace=$("$herdr" workspace get "$workspace_id" | jq -r '.result.workspace.label // empty') ||
-	workspace=
-sock=${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}
-jq -nc --arg title "${workspace:+$workspace }$path" \
-	'{id: "tab-status:\(now)", method: "client.window_title.set", params: {title: $title}}' |
-	python3 -c '
+if [[ -n "$cwd" ]]; then
+	path=${cwd/#$HOME/\~}
+	# Keep long paths readable: …/<parent>/<dir>.
+	if ((${#path} > 40)); then
+		path="…/$(basename "$(dirname "$cwd")")/$(basename "$cwd")"
+	fi
+	# "<workspace> <path>", like tmux's "<session> <path>"; kitty's tab_bar.py
+	# bolds the first word.
+	workspace=$("$herdr" workspace get "$workspace_id" | jq -r '.result.workspace.label // empty') ||
+		workspace=
+	sock=${HERDR_SOCKET_PATH:-$HOME/.config/herdr/herdr.sock}
+	jq -nc --arg title "${workspace:+$workspace }$path" \
+		'{id: "tab-status:\(now)", method: "client.window_title.set", params: {title: $title}}' |
+		python3 -c '
 import socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.settimeout(2)
@@ -54,20 +106,26 @@ s.connect(sys.argv[1])
 s.sendall(sys.stdin.buffer.read())
 s.recv(4096)
 ' "$sock" 2>/dev/null || true
+fi
 
-[[ "$label" =~ ^[0-9]+($|\ ) ]] || exit 0
+tabs_json=$("$herdr" tab list --workspace "$workspace_id") || exit 0
 
 # Without a command from preexec (prompt redraw, plugin event), use the
-# pane's foreground process.
+# pane's foreground process, falling back to the detected agent name when
+# the foreground process is a generic runtime or wrapper.
 if [[ -z "$command_name" ]]; then
 	command_name=$(
 		"$herdr" pane process-info --pane "$pane_id" |
 			jq -r '.result.process_info.foreground_processes[0].name // empty'
 	) || command_name=
+	command_name=${command_name##*/}
+	case "$command_name" in
+	"" | node | bun | deno | python | python3 | electron | MainThread | omarchy-agent)
+		[[ -n "$agent" ]] && command_name=$agent
+		;;
+	esac
+else
+	command_name=${command_name##*/}
 fi
-command_name=${command_name##*/}
 
-new_label="$number${command_name:+ $command_name}"
-if [[ "$new_label" != "$label" ]]; then
-	"$herdr" tab rename "$tab_id" "$new_label" >/dev/null
-fi
+renumber_tabs "$tabs_json" "$tab_id" "$command_name"
