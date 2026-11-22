@@ -40,7 +40,7 @@ nvim.template = "nvim.lua"
 nvim.target = "~/.config/nvim/lua/theme/colors.lua"
 
 obsidian.template = "obsidian.css"
-obsidian.target = "~/obsidian/main/.obsidian/snippets/wallust.css"
+obsidian.target = "~/.cache/wallust/obsidian.css"
 
 colors.template = "colors.json"
 colors.target = "~/.cache/wallust/current.json"

@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+#
+# Stow obsidian/.obsidian into Obsidian vaults and link shared plugins/themes/snippets/icons.
+#
+# Usage:
+#   obsidian-stow                   # sync all vaults in ~/projects/obsidian-vaults/
+#   obsidian-stow <vault>...        # create (if missing) and stow named vault(s) or path(s)
+#   obsidian-stow -n [vault...]     # dry-run (simulate without modifying files)
+#   obsidian-stow -f [vault...]     # back up conflicting real files/dirs (*.bak) before stowing
+#   obsidian-stow -D [vault...]     # unstow managed links from target vault(s)
+#   obsidian-stow -h                # show this help
+#
+# Environment:
+#   OBSIDIAN_VAULTS_DIR   Vaults parent dir (default: ~/projects/obsidian-vaults)
+#   OBSIDIAN_SHARED_DIR   Shared plugins/themes/snippets/icons dir (default: ~/.local/share/obsidian-shared)
+set -euo pipefail
+shopt -s nullglob
+
+SCRIPT_PATH=$(readlink -f "$0")
+DOTFILES_DIR=$(dirname "$(dirname "$(dirname "$(dirname "$SCRIPT_PATH")")")")
+VAULTS_DIR="${OBSIDIAN_VAULTS_DIR:-$HOME/projects/obsidian-vaults}"
+SHARED_DIR="${OBSIDIAN_SHARED_DIR:-$HOME/.local/share/obsidian-shared}"
+WALLUST_CSS="${XDG_CACHE_HOME:-$HOME/.cache}/wallust/obsidian.css"
+SHARED_SUBDIRS=(plugins themes snippets icons)
+
+DRY_RUN=0
+FORCE=0
+UNSTOW=0
+
+usage() {
+	sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'
+	exit "${1:-0}"
+}
+
+die() {
+	printf 'obsidian-stow: error: %s\n' "$1" >&2
+	exit 1
+}
+
+backup_path() {
+	local target=$1
+	local bak="${target}.bak"
+	if [[ -e "$bak" || -L "$bak" ]]; then
+		bak="${target}.bak.$(date +%Y%m%d%H%M%S)"
+	fi
+	if (( DRY_RUN )); then
+		printf '  [dry-run] mv %s -> %s\n' "$target" "$bak"
+	else
+		mv "$target" "$bak"
+		printf '  backup: %s -> %s\n' "$target" "$bak"
+	fi
+}
+
+ensure_shared() {
+	local sub
+	for sub in "${SHARED_SUBDIRS[@]}"; do
+		if (( DRY_RUN )); then
+			[[ -d "$SHARED_DIR/$sub" ]] || printf '[dry-run] mkdir -p %s\n' "$SHARED_DIR/$sub"
+		else
+			mkdir -p "$SHARED_DIR/$sub"
+		fi
+	done
+
+	local wallust_link="$SHARED_DIR/snippets/wallust.css"
+	if [[ ! -L "$wallust_link" || "$(readlink "$wallust_link")" != "$WALLUST_CSS" ]]; then
+		if (( DRY_RUN )); then
+			printf '[dry-run] ln -sfn %s %s\n' "$WALLUST_CSS" "$wallust_link"
+		else
+			ln -sfn "$WALLUST_CSS" "$wallust_link"
+		fi
+	fi
+}
+
+link_shared_dir() {
+	local src=$1
+	local dst=$2
+
+	if [[ -L "$dst" && "$(readlink "$dst")" == "$src" ]]; then
+		return 0
+	fi
+
+	# Missing or broken symlink: safe to link directly.
+	if [[ ! -e "$dst" ]]; then
+		if (( DRY_RUN )); then
+			printf '  [dry-run] ln -sfn %s %s\n' "$src" "$dst"
+		else
+			ln -sfn "$src" "$dst"
+		fi
+		return 0
+	fi
+
+	# Empty real directory (e.g. initialized by Obsidian): replace cleanly.
+	if [[ -d "$dst" && ! -L "$dst" ]] && [[ -z "$(ls -A "$dst")" ]]; then
+		if (( DRY_RUN )); then
+			printf '  [dry-run] rmdir %s && ln -s %s %s\n' "$dst" "$src" "$dst"
+		else
+			rmdir "$dst"
+			ln -s "$src" "$dst"
+		fi
+		return 0
+	fi
+
+	if (( FORCE )); then
+		backup_path "$dst"
+		if (( DRY_RUN )); then
+			printf '  [dry-run] ln -s %s %s\n' "$src" "$dst"
+		else
+			ln -s "$src" "$dst"
+		fi
+		return 0
+	fi
+
+	printf 'obsidian-stow: conflict at %s (re-run with --force to back up)\n' "$dst" >&2
+	return 1
+}
+
+resolve_vault() {
+	local arg=$1
+	arg=${arg%/}
+	[[ -n "$arg" ]] || die "empty vault name"
+	if [[ "$arg" == */* ]]; then
+		printf '%s\n' "$arg"
+	else
+		[[ "$arg" != "." && "$arg" != ".." ]] || die "invalid vault name '$arg'"
+		printf '%s/%s\n' "$VAULTS_DIR" "$arg"
+	fi
+}
+
+stow_vault() {
+	local vault=$1
+	local obsidian_dir="$vault/.obsidian"
+	local src base dst
+
+	printf 'obsidian-stow: %s\n' "${vault/#$HOME/\~}"
+
+	if (( DRY_RUN )) && [[ ! -d "$vault" ]]; then
+		printf '  [dry-run] mkdir -p %s\n' "$obsidian_dir"
+		printf '  [dry-run] stow --no-folding --restow --dir=%s --target=%s obsidian\n' "$DOTFILES_DIR" "$vault"
+		for base in "${SHARED_SUBDIRS[@]}"; do
+			printf '  [dry-run] ln -sfn %s %s\n' "$SHARED_DIR/$base" "$obsidian_dir/$base"
+		done
+		return 0
+	fi
+
+	if (( ! DRY_RUN )); then
+		mkdir -p "$obsidian_dir"
+	fi
+
+	if (( FORCE )) && [[ -d "$obsidian_dir" ]]; then
+		for src in "$DOTFILES_DIR/obsidian/.obsidian"/*; do
+			[[ -e "$src" ]] || continue
+			base=$(basename "$src")
+			dst="$obsidian_dir/$base"
+			if [[ -L "$dst" ]]; then
+				if [[ "$(readlink -f "$dst" 2>/dev/null || true)" != "$(readlink -f "$src")" ]]; then
+					backup_path "$dst"
+				fi
+			elif [[ -e "$dst" ]]; then
+				backup_path "$dst"
+			fi
+		done
+	fi
+
+	local stow_args=(--no-folding --restow --dir="$DOTFILES_DIR" --target="$vault")
+	(( DRY_RUN )) && stow_args+=(--simulate)
+
+	if ! stow "${stow_args[@]}" obsidian; then
+		if (( ! FORCE )); then
+			printf 'obsidian-stow: hint: re-run with --force to back up conflicting files in %s\n' "$obsidian_dir" >&2
+		fi
+		return 1
+	fi
+
+	local status=0
+	for base in "${SHARED_SUBDIRS[@]}"; do
+		link_shared_dir "$SHARED_DIR/$base" "$obsidian_dir/$base" || status=1
+	done
+	return "$status"
+}
+
+unstow_vault() {
+	local vault=$1
+	local obsidian_dir="$vault/.obsidian"
+	local base dst
+
+	if [[ ! -d "$vault" ]]; then
+		printf 'obsidian-stow: skip (not found): %s\n' "${vault/#$HOME/\~}" >&2
+		return 0
+	fi
+
+	printf 'obsidian-stow: unstow %s\n' "${vault/#$HOME/\~}"
+
+	local stow_args=(--no-folding --delete --dir="$DOTFILES_DIR" --target="$vault")
+	(( DRY_RUN )) && stow_args+=(--simulate)
+	stow "${stow_args[@]}" obsidian
+
+	for base in "${SHARED_SUBDIRS[@]}"; do
+		dst="$obsidian_dir/$base"
+		if [[ -L "$dst" && "$(readlink "$dst")" == "$SHARED_DIR/$base" ]]; then
+			if (( DRY_RUN )); then
+				printf '  [dry-run] rm %s\n' "$dst"
+			else
+				rm "$dst"
+			fi
+		fi
+	done
+}
+
+# Parse options.
+args=()
+while [[ "$#" -gt 0 ]]; do
+	case "$1" in
+		-n|--dry-run) DRY_RUN=1 ;;
+		-f|--force) FORCE=1 ;;
+		-D|--unstow) UNSTOW=1 ;;
+		-h|--help) usage 0 ;;
+		--) shift; args+=("$@"); break ;;
+		-*) die "unknown option: $1 (try -h)" ;;
+		*) args+=("$1") ;;
+	esac
+	shift
+done
+
+command -v stow >/dev/null 2>&1 || die "GNU Stow is not installed"
+[[ -d "$DOTFILES_DIR/obsidian/.obsidian" ]] || die "missing package at $DOTFILES_DIR/obsidian/.obsidian"
+
+if (( ! UNSTOW )); then
+	ensure_shared
+fi
+
+vaults=()
+if [[ "${#args[@]}" -gt 0 ]]; then
+	for arg in "${args[@]}"; do
+		vaults+=("$(resolve_vault "$arg")")
+	done
+else
+	if [[ -d "$VAULTS_DIR" ]]; then
+		for d in "$VAULTS_DIR"/*/; do
+			vaults+=("${d%/}")
+		done
+	fi
+	if [[ "${#vaults[@]}" -eq 0 ]]; then
+		printf 'obsidian-stow: no vaults in %s\n' "${VAULTS_DIR/#$HOME/\~}"
+		exit 0
+	fi
+fi
+
+rc=0
+for vault in "${vaults[@]}"; do
+	if (( UNSTOW )); then
+		unstow_vault "$vault" || rc=1
+	else
+		stow_vault "$vault" || rc=1
+	fi
+done
+exit "$rc"

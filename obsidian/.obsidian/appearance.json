@@ -1,1 +1,8 @@
-~/obsidian/.shared-obsidian/appearance.json
+{
+  "enabledCssSnippets": [
+    "wallust"
+  ],
+  "showRibbon": true,
+  "cssTheme": "Obsidianite",
+  "textFontFamily": "JetBrainsMono Nerd Font,jet"
+}
