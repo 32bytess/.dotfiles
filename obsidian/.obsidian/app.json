@@ -1,0 +1,24 @@
+{
+  "useMarkdownLinks": false,
+  "newLinkFormat": "shortest",
+  "newFileLocation": "folder",
+  "newFileFolderPath": "_inbox",
+  "attachmentFolderPath": "_attachments",
+  "alwaysUpdateLinks": true,
+  "showUnsupportedFiles": false,
+  "userIgnoreFilters": [
+    "/target/",
+    "/__pycache__/"
+  ],
+  "vimMode": true,
+  "showInlineTitle": false,
+  "defaultViewMode": "preview",
+  "readableLineLength": true,
+  "foldHeading": true,
+  "foldIndent": true,
+  "showLineNumber": false,
+  "propertiesInDocument": "hidden",
+  "strictLineBreaks": false,
+  "spellcheck": true,
+  "focusNewTab": true
+}
