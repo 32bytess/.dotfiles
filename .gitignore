@@ -15,3 +15,11 @@ herdr/.config/herdr/plugins/config/
 # obsidian per-vault runtime state
 obsidian/.obsidian/workspace.json
 obsidian/.obsidian/workspace-mobile.json
+
+# VS Code runtime state (only track user config and snippets)
+code/.config/Code/*
+!code/.config/Code/User/
+code/.config/Code/User/*
+!code/.config/Code/User/settings.json
+!code/.config/Code/User/keybindings.json
+!code/.config/Code/User/snippets/
