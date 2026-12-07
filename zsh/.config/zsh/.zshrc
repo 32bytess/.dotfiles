@@ -38,6 +38,10 @@ if [[ -d "$HOME/.local/opt/go-v1.27.3/bin" ]]; then
 	path=("$GOROOT/bin" $path)
 fi
 
+# Bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
 # aliases
 alias vim='nvim'
 alias open='xdg-open'
@@ -115,3 +119,8 @@ fi
 [[ ! -f ~/.config/zsh/.p10k.zsh ]] || source ~/.config/zsh/.p10k.zsh
 
 . "$HOME/.local/share/../bin/env"
+
+# bun completions
+[ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
+
+. "$HOME/.config/laravel-cli/env.sh"
