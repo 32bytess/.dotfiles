@@ -1,0 +1,256 @@
+// Zed keymap mirroring ~/.config/nvim (Vim mode, Space leader).
+// Verify or inspect active bindings inside Zed with `<Space>?` (`zed: open keymap`).
+[
+  // ─── Insert mode & completion (blink.cmp / copilot.lua / LSP) ─────────────
+  {
+    "context": "Editor && vim_mode == insert",
+    "bindings": {
+      "j j": "vim::NormalBefore",
+      "ctrl-space": "editor::ShowCompletions",
+      "ctrl-s": "editor::ShowSignatureHelp"
+    }
+  },
+  {
+    "context": "Editor && showing_completions",
+    "bindings": {
+      "ctrl-j": "editor::ContextMenuNext",
+      "ctrl-k": "editor::ContextMenuPrevious",
+      "enter": "editor::ConfirmCompletion"
+    }
+  },
+  {
+    "context": "Editor && showing_code_actions",
+    "bindings": {
+      "ctrl-j": "editor::ContextMenuNext",
+      "ctrl-k": "editor::ContextMenuPrevious"
+    }
+  },
+  {
+    "context": "Picker || menu",
+    "bindings": {
+      "ctrl-j": "menu::SelectNext",
+      "ctrl-k": "menu::SelectPrevious"
+    }
+  },
+  {
+    "context": "Editor && edit_prediction",
+    "bindings": {
+      "tab": "editor::AcceptEditPrediction",
+      "shift-tab": "editor::AcceptNextLineEditPrediction",
+      "ctrl-l": "editor::AcceptNextWordEditPrediction",
+      "ctrl-]": "editor::Cancel",
+      "ctrl-n": "editor::NextEditPrediction",
+      "ctrl-p": "editor::PreviousEditPrediction"
+    }
+  },
+
+  // ─── Pane & dock navigation (mirrors nvim + tmux/herdr Ctrl+h/j/k/l) ─────
+  // Intentionally excludes Insert mode and Terminal so TUI apps keep Ctrl+h/j/k/l.
+  {
+    "context": "(Editor && vim_mode != insert && !menu) || EmptyPane || SharedScreen || ProjectPanel || GitPanel || OutlinePanel || DebugPanel || AgentPanel",
+    "bindings": {
+      "ctrl-h": "workspace::ActivatePaneLeft",
+      "ctrl-j": "workspace::ActivatePaneDown",
+      "ctrl-k": "workspace::ActivatePaneUp",
+      "ctrl-l": "workspace::ActivatePaneRight"
+    }
+  },
+
+  // ─── Workspace leader bindings (Normal mode + EmptyPane / SharedScreen) ──
+  {
+    "context": "(Editor && mode == full && VimControl && vim_mode == normal && !menu) || EmptyPane || SharedScreen",
+    "bindings": {
+      "space": null,
+
+      // Telescope / pickers
+      "space f f": "file_finder::Toggle",
+      "space f g": "pane::DeploySearch",
+      "space f b": "tab_switcher::Toggle",
+      "space f e": "diagnostics::Deploy",
+      "space f s": "outline::Toggle",
+      "space f shift-s": "project_symbols::Toggle",
+      "space f h": "tab_switcher::Toggle",
+      "space f shift-h": "command_palette::Toggle",
+
+      // File explorer (Oil)
+      "space e": "project_panel::ToggleFocus",
+
+      // Harpoon (pinned tabs stay in slots 1..4)
+      "space a": "pane::TogglePinTab",
+      "space l": "tab_switcher::Toggle",
+      "space 1": ["pane::ActivateItem", 0],
+      "space 2": ["pane::ActivateItem", 1],
+      "space 3": ["pane::ActivateItem", 2],
+      "space 4": ["pane::ActivateItem", 3],
+      "alt-n": "pane::ActivateNextItem",
+      "alt-p": "pane::ActivatePreviousItem",
+
+      // Terminal & AI Agent
+      "space t t": "terminal_panel::ToggleFocus",
+      "space o g": "agent::ToggleFocus",
+      "space t g": "agent::ToggleFocus",
+
+      // Git (Lazygit task + native panels/pickers)
+      "space g g": [
+        "task::Spawn",
+        { "task_name": "Lazygit", "reveal_target": "center" }
+      ],
+      "space g s": "git_panel::ToggleFocus",
+      "space g b": "git::Branch",
+      "space g shift-s": "git::ViewStash",
+      "space g v": "git::Diff",
+      "space g l": "git_panel::ActivateHistoryTab",
+
+      // Outline & keymap reference
+      "space c o": "outline_panel::ToggleFocus",
+      "space ?": "zed::OpenKeymap",
+
+      // Debugger (start & panels)
+      "space d a": "debugger::Start",
+      "space d c": "debugger::Start",
+      "space d u": "debug_panel::ToggleFocus",
+      "space d r": "debugger::FocusConsole"
+    }
+  },
+
+  // ─── Normal mode (code editors) ───────────────────────────────────────────
+  {
+    "context": "Editor && mode == full && VimControl && vim_mode == normal && !menu",
+    "bindings": {
+      // Internal non-recursive helpers for SendKeystrokes below
+      "ctrl-alt-shift-d": "vim::ScrollDown",
+      "ctrl-alt-shift-u": "vim::ScrollUp",
+      "ctrl-alt-shift-n": "vim::MoveToNextMatch",
+      "ctrl-alt-shift-p": "vim::MoveToPreviousMatch",
+      "ctrl-alt-shift-j": "vim::JoinLines",
+
+      // Centered scrolling / search & cursor-preserving join (ThePrimeagen)
+      "ctrl-d": ["workspace::SendKeystrokes", "ctrl-alt-shift-d z z"],
+      "ctrl-u": ["workspace::SendKeystrokes", "ctrl-alt-shift-u z z"],
+      "n": ["workspace::SendKeystrokes", "ctrl-alt-shift-n z z"],
+      "shift-n": ["workspace::SendKeystrokes", "ctrl-alt-shift-p z z"],
+      "shift-j": ["workspace::SendKeystrokes", "m z ctrl-alt-shift-j ` z"],
+
+      // Substitute word / grep word / chmod +x
+      "space s": "buffer_search::DeployReplace",
+      "space f w": ["workspace::SendKeystrokes", "v i w ctrl-alt-shift-f"],
+      "space f shift-w": [
+        "workspace::SendKeystrokes",
+        "v i shift-w ctrl-alt-shift-f"
+      ],
+      "space x": [
+        "task::Spawn",
+        { "task_name": "chmod +x", "reveal_target": "dock" }
+      ],
+
+      // Oil: reveal current file in Project Panel
+      "-": "pane::RevealInProjectPanel",
+
+      // LSP navigation & refactoring (Neovim 0.12 gr* + lsp_attach.lua)
+      "g d": "editor::GoToDefinition",
+      "g shift-d": "editor::GoToDeclaration",
+      "g r": null,
+      "g r r": "editor::FindAllReferences",
+      "g r i": "editor::GoToImplementation",
+      "g r t": "editor::GoToTypeDefinition",
+      "g r a": "editor::ToggleCodeActions",
+      "g r n": "editor::Rename",
+      "g shift-r": "editor::FindAllReferences",
+      "g shift-i": "editor::GoToImplementation",
+      "g y": "editor::GoToTypeDefinition",
+      "g shift-o": "outline::Toggle",
+      "shift-k": "editor::Hover",
+      "space c a": "editor::ToggleCodeActions",
+      "space r n": "editor::Rename",
+      "space g f": "editor::Format",
+      "space f c": "call_hierarchy::ShowIncomingCalls",
+      "space c i": "editor::ToggleInlayHints",
+      "space c shift-l": "editor::ToggleCodeLens",
+
+      // Diagnostics
+      "] d": "editor::GoToDiagnostic",
+      "[ d": "editor::GoToPreviousDiagnostic",
+      "space k": "editor::Hover",
+
+      // Git hunks & buffer diff/blame (gitsigns + diffview)
+      "] c": "editor::GoToHunk",
+      "[ c": "editor::GoToPreviousHunk",
+      "space g h p": "editor::ToggleHunkDiff",
+      "space g h i": "editor::ToggleHunkDiff",
+      "space g h s": "git::ToggleStaged",
+      "space g h r": "editor::RevertSelectedHunks",
+      "space g h shift-s": "git::StageFile",
+      "space g h shift-r": "git::RestoreFile",
+      "space g h b": "editor::BlameHover",
+      "space t b": "editor::ToggleGitBlameInline",
+      "space g d": "git::OpenFileDiff",
+      "space g h d": "git::OpenFileDiff",
+      "space g shift-v": "git::FileHistory",
+      "space g shift-l": "git::FileHistory",
+
+      // Debugging (nvim-dap)
+      "space d b": "editor::ToggleBreakpoint",
+      "space d l": "editor::EditLogBreakpoint",
+      "space d o": "debugger::StepOver",
+      "space d i": "debugger::StepInto",
+      "space d shift-o": "debugger::StepOut",
+      "space d shift-c": "debugger::RunToCursor",
+      "space d q": "debugger::Stop",
+      "space d e": "debugger::EvaluateSelectedText"
+    }
+  },
+
+  // ─── Active debug session: <leader>dc continues instead of starting ──────
+  {
+    "context": "Editor && mode == full && VimControl && vim_mode == normal && !menu && debugger_running",
+    "bindings": {
+      "space d c": "debugger::Continue"
+    }
+  },
+
+  // ─── Visual mode ──────────────────────────────────────────────────────────
+  {
+    "context": "Editor && mode == full && VimControl && vim_mode == visual && !menu",
+    "bindings": {
+      "space": null,
+      "ctrl-alt-shift-f": "pane::DeploySearch",
+
+      // Move selected lines up/down & paste keeping register (ThePrimeagen)
+      "shift-j": "editor::MoveLineDown",
+      "shift-k": "editor::MoveLineUp",
+      "space p": ["workspace::SendKeystrokes", "\" _ d shift-p"],
+
+      // Format, git hunks, AI send selection, debug eval
+      "space g f": "editor::FormatSelections",
+      "space g h s": "git::ToggleStaged",
+      "space g h r": "editor::RevertSelectedHunks",
+      "space o a": "agent::AddSelectionToThread",
+      "space t a": "agent::AddSelectionToThread",
+      "space d e": "debugger::EvaluateSelectedText"
+    }
+  },
+
+  // ─── Project Panel (Oil-like navigation & file ops) ───────────────────────
+  {
+    "context": "ProjectPanel && not_editing",
+    "bindings": {
+      "-": "project_panel::SelectParent",
+      "q": "workspace::ToggleLeftDock",
+      "space e": "workspace::ToggleLeftDock",
+      "space f f": "file_finder::Toggle",
+      "space f g": "pane::DeploySearch",
+      "space g g": [
+        "task::Spawn",
+        { "task_name": "Lazygit", "reveal_target": "center" }
+      ],
+      "space t t": "terminal_panel::ToggleFocus",
+      "a": "project_panel::NewFile",
+      "shift-a": "project_panel::NewDirectory",
+      "r": "project_panel::Rename",
+      "d": "project_panel::Delete",
+      "y": "project_panel::Copy",
+      "x": "project_panel::Cut",
+      "p": "project_panel::Paste"
+    }
+  }
+]

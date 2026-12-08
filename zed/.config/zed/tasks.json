@@ -1,0 +1,25 @@
+// Zed tasks backing keymaps from ~/.config/zed/keymap.json (mirrors ~/.config/nvim)
+[
+  {
+    "label": "Lazygit",
+    "command": "lazygit",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always",
+    "reveal_target": "center",
+    "hide": "always",
+    "show_summary": false,
+    "show_command": false
+  },
+  {
+    "label": "chmod +x",
+    "command": "chmod",
+    "args": ["+x", "$ZED_FILE"],
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "no_focus",
+    "hide": "on_success",
+    "show_summary": false,
+    "show_command": false
+  }
+]
