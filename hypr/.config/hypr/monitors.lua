@@ -36,7 +36,6 @@
 -- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only, 3 = fullscreen games/video).
 -- hl.config({ misc = { vrr = 2 } })
 
--- Kept from your earlier monitors.lua, which is saved as monitors.lua.bak.1796580658.
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1 })
 hl.monitor({ output = "DP-3", mode = "preferred", position = "-960x0", scale = 1, transform = 1 })
 

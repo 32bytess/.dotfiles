@@ -1,3 +1,9 @@
+# local editor/agent/backup/cache artifacts
+.claude/settings.local.json
+__pycache__/
+*.pyc
+*.bak.*
+
 # wallust generated files
 hypr/.config/hypr/conf/colors.lua
 sway/.config/sway/config.d/theme-colors.conf

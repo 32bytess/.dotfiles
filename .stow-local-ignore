@@ -3,6 +3,9 @@
 \.gitignore
 \.gitmodules
 \.claude
+__pycache__
+\.pyc$
+\.bak\.
 # You can also ignore READMEs or Licenses
 ^README.*
 ^LICENSE.*
