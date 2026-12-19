@@ -42,6 +42,9 @@ hl.config({
 			drag_3fg = 1,
 		},
 	},
+	misc = {
+		middle_click_paste = false,
+	},
 })
 
 -- App-specific touchpad scroll speeds.

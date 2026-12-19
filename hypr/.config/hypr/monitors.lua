@@ -38,6 +38,7 @@
 
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1 })
 hl.monitor({ output = "DP-3", mode = "preferred", position = "-960x0", scale = 1, transform = 1 })
+hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "-960x0", scale = 1, transform = 1 })
 
 local omarchy_gdk_scale = 1
 hl.env("GDK_SCALE", tostring(omarchy_gdk_scale))

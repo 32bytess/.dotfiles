@@ -42,6 +42,14 @@ fi
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
+# Android SDK
+export ANDROID_HOME="$HOME/Android/Sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+path+=(
+	"$ANDROID_HOME/cmdline-tools/latest/bin"
+	"$ANDROID_HOME/platform-tools"
+)
+
 # aliases
 alias vim='nvim'
 alias open='xdg-open'

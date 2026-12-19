@@ -1,5 +1,5 @@
 {
-  "workbench.colorTheme": "Catppuccin Mocha",
+  "workbench.colorTheme": "Nord",
   "[dart]": {
     "editor.formatOnSave": true,
     "editor.formatOnType": true,
